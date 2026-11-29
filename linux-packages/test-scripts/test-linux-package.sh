@@ -94,5 +94,25 @@ done
 echo "The machine key was given to the owner of the configuration."
 echo ""
 
+# Answer configure-tentacle.sh's polling prompts with defaults. A stub sudo fails the first
+# Tentacle command so the script stops before trying to register with a server.
+STUB_DIR=$(mktemp -d)
+printf '#!/bin/sh\nexit 1\n' > "$STUB_DIR/sudo"
+chmod +x "$STUB_DIR/sudo"
+CONFIGURE_OUTPUT=$(printf '%s\n' "" 2 "" "" https://octopus-server "" API-KEY "" "" "" "" "" Env Role "" "" \
+  | PATH="$STUB_DIR:$PATH" bash /opt/octopus/tentacle/configure-tentacle.sh 2>&1 || true)
+rm -rf "$STUB_DIR"
+
+if [[ "$CONFIGURE_OUTPUT" == *"command not found"* ]]; then
+  echo "configure-tentacle.sh ran an unknown command: $CONFIGURE_OUTPUT"
+  exit 1
+fi
+if [[ "$CONFIGURE_OUTPUT" != *'--server-comms-port "10943"'* ]]; then
+  echo "configure-tentacle.sh did not default the polling comms port to 10943: $CONFIGURE_OUTPUT"
+  exit 1
+fi
+echo "configure-tentacle.sh configures a polling Tentacle with default answers."
+echo ""
+
 echo "All tests passed."
 echo ""
