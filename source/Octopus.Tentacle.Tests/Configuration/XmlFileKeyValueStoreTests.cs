@@ -100,7 +100,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsBooleanValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group1.setting1", true);
             store.Save();
@@ -115,7 +116,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsIntValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group1.setting2", 123);
             store.Save();
@@ -130,7 +132,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsStringValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<string>("group2.setting3", "a string");
             store.Save();
@@ -145,7 +148,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsNestedObjectValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group3.setting4", ConfigurationObject());
             store.Save();
@@ -167,7 +171,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsNullStringValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<string>("group4.setting5", null);
             store.Save();
@@ -182,7 +187,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsNullObjectValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<MyObject>("group4.setting6", null);
             store.Save();
@@ -197,7 +203,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedBooleanValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group5.setting1", true, ProtectionLevel.MachineKey);
             store.Save();
@@ -212,7 +219,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedIntValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group5.setting2", 123, ProtectionLevel.MachineKey);
             store.Save();
@@ -227,7 +235,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedStringValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<string>("group5.setting3", "a string", ProtectionLevel.MachineKey);
             store.Save();
@@ -242,7 +251,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedNestedObjectValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group5.setting4", ConfigurationObject(), ProtectionLevel.MachineKey);
             store.Save();
@@ -264,7 +274,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedNullStringValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<string>("group5.setting5", null, ProtectionLevel.MachineKey);
             store.Save();
@@ -279,7 +290,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedNullObjectValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey);
             store.Save();
@@ -295,7 +307,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         public void ReadsEncryptedByteArrayValue(bool reloadFromFile)
         {
             var encryptedValue = RandomBytes();
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("secretthing", encryptedValue);
             store.Save();
@@ -311,7 +324,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         public void ReadsMachineEncryptedByteArrayValue(bool reloadFromFile)
         {
             var encryptedValue = RandomBytes();
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("secretmachinething", encryptedValue, ProtectionLevel.MachineKey);
             store.Save();
@@ -326,7 +340,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEnumValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group4.setting7", SomeEnum.SomeOtherEnumValue);
             store.Save();
@@ -341,7 +356,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsNullableEnumValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<SomeEnum?>("group4.setting8", null);
             store.Save();
@@ -356,7 +372,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedEnumValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set("group5.setting7", SomeEnum.SomeOtherEnumValue, ProtectionLevel.MachineKey);
             store.Save();
@@ -371,7 +388,8 @@ namespace Octopus.Tentacle.Tests.Configuration
         [TestCase(true)]
         public void ReadsEncryptedNullableEnumValue(bool reloadFromFile)
         {
-            var configurationFile = NewConfigurationFile();
+            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
+            var configurationFile = NewConfigurationFile(directory);
             var store = OpenStore(configurationFile);
             store.Set<SomeEnum?>("group5.setting8", null, ProtectionLevel.MachineKey);
             store.Save();
@@ -382,9 +400,9 @@ namespace Octopus.Tentacle.Tests.Configuration
             store.Get<SomeEnum?>("group5.setting8", null, ProtectionLevel.MachineKey).Should().BeNull();
         }
 
-        internal static string NewConfigurationFile()
+        internal static string NewConfigurationFile(TemporaryDirectory directory)
         {
-            var configurationFile = Path.GetTempFileName();
+            var configurationFile = Path.Combine(directory.DirectoryPath, "settings.config");
             File.WriteAllText(configurationFile, @"<?xml version='1.0' encoding='UTF-8' ?><octopus-settings></octopus-settings>");
             return configurationFile;
         }
