@@ -33,9 +33,6 @@ namespace Octopus.Tentacle.Tests.Configuration
 
     class XmlFileKeyValueStoreTests
     {
-        static readonly KeyValueStoreSource[] AllSources = (KeyValueStoreSource[])Enum.GetValues(typeof(KeyValueStoreSource));
-        static readonly KeyValueStoreSource[] CurrentImplementationSources = { KeyValueStoreSource.InMemory, KeyValueStoreSource.ReloadedFromFile };
-
         [Test]
         public void WritesSortedXmlUsingCorrectTypes()
         {
@@ -99,36 +96,64 @@ namespace Octopus.Tentacle.Tests.Configuration
                 .WithMessage("Unable to parse configuration key 'Encrypted.Bool.Setting' as a 'Boolean'.");
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsBooleanValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsBooleanValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group1.setting1", true);
+            store.Save();
 
-            reloadedSettings.Get("group1.setting1", false).Should().BeTrue();
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group1.setting1", false).Should().BeTrue();
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsIntValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsIntValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group1.setting2", 123);
+            store.Save();
 
-            reloadedSettings.Get("group1.setting2", 1).Should().Be(123);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group1.setting2", 1).Should().Be(123);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsStringValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsStringValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<string>("group2.setting3", "a string");
+            store.Save();
 
-            reloadedSettings.Get("group2.setting3", "").Should().Be("a string");
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group2.setting3", "").Should().Be("a string");
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsNestedObjectValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsNestedObjectValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group3.setting4", ConfigurationObject());
+            store.Save();
 
-            var nestedObject = reloadedSettings.Get<MyObject>("group3.setting4");
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            var nestedObject = store.Get<MyObject>("group3.setting4");
             nestedObject.IntField.Should().Be(10);
             nestedObject.BooleanField.Should().BeTrue();
             nestedObject.EnumField.Should().Be(SomeEnum.SomeOtherEnumValue);
@@ -138,52 +163,94 @@ namespace Octopus.Tentacle.Tests.Configuration
             nestedObject.ArrayField[2].Id.Should().Be(3);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsNullStringValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsNullStringValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<string>("group4.setting5", null);
+            store.Save();
 
-            reloadedSettings.Get<string>("group4.setting5").Should().Be(null);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<string>("group4.setting5").Should().Be(null);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsNullObjectValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsNullObjectValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<MyObject>("group4.setting6", null);
+            store.Save();
 
-            reloadedSettings.Get<MyObject>("group4.setting6").Should().Be(null);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<MyObject>("group4.setting6").Should().Be(null);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsEncryptedBooleanValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedBooleanValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group5.setting1", true, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get("group5.setting1", false, ProtectionLevel.MachineKey).Should().BeTrue();
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group5.setting1", false, ProtectionLevel.MachineKey).Should().BeTrue();
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsEncryptedIntValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedIntValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group5.setting2", 123, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get("group5.setting2", 1, ProtectionLevel.MachineKey).Should().Be(123);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group5.setting2", 1, ProtectionLevel.MachineKey).Should().Be(123);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsEncryptedStringValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedStringValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<string>("group5.setting3", "a string", ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get("group5.setting3", "", ProtectionLevel.MachineKey).Should().Be("a string");
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group5.setting3", "", ProtectionLevel.MachineKey).Should().Be("a string");
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsEncryptedNestedObjectValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedNestedObjectValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group5.setting4", ConfigurationObject(), ProtectionLevel.MachineKey);
+            store.Save();
 
-            var nestedObject = reloadedSettings.Get<MyObject>("group5.setting4", null, ProtectionLevel.MachineKey);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            var nestedObject = store.Get<MyObject>("group5.setting4", null, ProtectionLevel.MachineKey);
             nestedObject.IntField.Should().Be(10);
             nestedObject.BooleanField.Should().BeTrue();
             nestedObject.EnumField.Should().Be(SomeEnum.SomeOtherEnumValue);
@@ -193,75 +260,140 @@ namespace Octopus.Tentacle.Tests.Configuration
             nestedObject.ArrayField[2].Id.Should().Be(3);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsEncryptedNullStringValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedNullStringValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<string>("group5.setting5", null, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get<string>("group5.setting5", null, ProtectionLevel.MachineKey).Should().Be(null);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<string>("group5.setting5", null, ProtectionLevel.MachineKey).Should().Be(null);
         }
 
-        [TestCaseSource(nameof(AllSources))]
-        public void ReadsEncryptedNullObjectValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedNullObjectValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey).Should().Be(null);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey).Should().Be(null);
         }
 
-        [TestCaseSource(nameof(CurrentImplementationSources))]
-        public void ReadsEncryptedByteArrayValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedByteArrayValue(bool reloadFromFile)
         {
             var encryptedValue = RandomBytes();
-            var reloadedSettings = StoreWithAllSettings(source, encryptedValue);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("secretthing", encryptedValue);
+            store.Save();
 
-            reloadedSettings.Get<byte[]>("secretthing").Should().BeEquivalentTo(encryptedValue);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<byte[]>("secretthing").Should().BeEquivalentTo(encryptedValue);
         }
 
-        [TestCaseSource(nameof(CurrentImplementationSources))]
-        public void ReadsMachineEncryptedByteArrayValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsMachineEncryptedByteArrayValue(bool reloadFromFile)
         {
             var encryptedValue = RandomBytes();
-            var reloadedSettings = StoreWithAllSettings(source, encryptedValue);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("secretmachinething", encryptedValue, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get<byte[]>("secretmachinething", null, ProtectionLevel.MachineKey).Should().BeEquivalentTo(encryptedValue);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<byte[]>("secretmachinething", null, ProtectionLevel.MachineKey).Should().BeEquivalentTo(encryptedValue);
         }
 
-        [TestCaseSource(nameof(CurrentImplementationSources))]
-        public void ReadsEnumValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEnumValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group4.setting7", SomeEnum.SomeOtherEnumValue);
+            store.Save();
 
-            reloadedSettings.Get<SomeEnum>("group4.setting7").Should().Be(SomeEnum.SomeOtherEnumValue);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<SomeEnum>("group4.setting7").Should().Be(SomeEnum.SomeOtherEnumValue);
         }
 
-        [TestCaseSource(nameof(CurrentImplementationSources))]
-        public void ReadsNullableEnumValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsNullableEnumValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<SomeEnum?>("group4.setting8", null);
+            store.Save();
 
-            reloadedSettings.Get<SomeEnum?>("group4.setting8").Should().BeNull();
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<SomeEnum?>("group4.setting8").Should().BeNull();
         }
 
-        [TestCaseSource(nameof(CurrentImplementationSources))]
-        public void ReadsEncryptedEnumValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedEnumValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set("group5.setting7", SomeEnum.SomeOtherEnumValue, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get("group5.setting7", SomeEnum.SomeEnumValue, ProtectionLevel.MachineKey).Should().Be(SomeEnum.SomeOtherEnumValue);
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get("group5.setting7", SomeEnum.SomeEnumValue, ProtectionLevel.MachineKey).Should().Be(SomeEnum.SomeOtherEnumValue);
         }
 
-        [TestCaseSource(nameof(CurrentImplementationSources))]
-        public void ReadsEncryptedNullableEnumValue(KeyValueStoreSource source)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReadsEncryptedNullableEnumValue(bool reloadFromFile)
         {
-            var reloadedSettings = StoreWithAllSettings(source);
+            var configurationFile = NewConfigurationFile();
+            var store = OpenStore(configurationFile);
+            store.Set<SomeEnum?>("group5.setting8", null, ProtectionLevel.MachineKey);
+            store.Save();
 
-            reloadedSettings.Get<SomeEnum?>("group5.setting8", null, ProtectionLevel.MachineKey).Should().BeNull();
+            if (reloadFromFile)
+                store = OpenStore(configurationFile);
+
+            store.Get<SomeEnum?>("group5.setting8", null, ProtectionLevel.MachineKey).Should().BeNull();
         }
 
-        static IKeyValueStore StoreWithAllSettings(KeyValueStoreSource source, byte[] encryptedValue = null)
+        internal static string NewConfigurationFile()
         {
-            var configurationObject = new MyObject
+            var configurationFile = Path.GetTempFileName();
+            File.WriteAllText(configurationFile, @"<?xml version='1.0' encoding='UTF-8' ?><octopus-settings></octopus-settings>");
+            return configurationFile;
+        }
+
+        internal static XmlFileKeyValueStore OpenStore(string configurationFile)
+            => new(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()), configurationFile, encryptor: TestMachineKeyEncryptor.Current);
+
+        internal static MyObject ConfigurationObject()
+            => new()
             {
                 IntField = 10,
                 BooleanField = true,
@@ -273,41 +405,6 @@ namespace Octopus.Tentacle.Tests.Configuration
                     new MyNestedObject { Id = 3 }
                 }
             };
-
-            var builder = new KeyValueStoreBuilder()
-                .From(source)
-                .With("group1.setting2", 123)
-                .With("group1.setting1", true)
-                .With<string>("group2.setting3", "a string")
-                .With("group3.setting4", configurationObject)
-                .With<string>("group4.setting5", null)
-                .With<MyObject>("group4.setting6", null)
-                .With("group4.setting7", SomeEnum.SomeOtherEnumValue)
-                .With("group5.setting2", 123, ProtectionLevel.MachineKey)
-                .With("group5.setting1", true, ProtectionLevel.MachineKey)
-                .With<string>("group5.setting3", "a string", ProtectionLevel.MachineKey)
-                .With("group5.setting4", configurationObject, ProtectionLevel.MachineKey)
-                .With<string>("group5.setting5", null, ProtectionLevel.MachineKey)
-                .With<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey);
-
-            // The old implementation did not support these types.
-            if (source != KeyValueStoreSource.WrittenByOldImplementation)
-            {
-                builder
-                    .With<SomeEnum?>("group4.setting8", null)
-                    .With("group5.setting7", SomeEnum.SomeOtherEnumValue, ProtectionLevel.MachineKey)
-                    .With<SomeEnum?>("group5.setting8", null, ProtectionLevel.MachineKey);
-            }
-
-            if (encryptedValue != null)
-            {
-                builder
-                    .With("secretthing", encryptedValue)
-                    .With("secretmachinething", encryptedValue, ProtectionLevel.MachineKey);
-            }
-
-            return builder.Build();
-        }
 
         static byte[] RandomBytes()
         {
