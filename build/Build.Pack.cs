@@ -247,7 +247,8 @@ partial class Build
     Target PackLinux => _ => _
         .Description("Packs all the Linux targets.")
         .DependsOn(PackDebianPackage)
-        .DependsOn(PackRedHatPackage);
+        .DependsOn(PackRedHatPackage)
+        .Triggers(PublishNukeBuild);
 
     [PublicAPI]
     Target PackLinuxUnsigned => _ => _
