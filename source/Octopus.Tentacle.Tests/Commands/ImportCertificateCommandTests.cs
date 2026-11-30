@@ -11,6 +11,7 @@ using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Diagnostics;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Commands.Support;
+using Octopus.Tentacle.Tests.Support;
 
 namespace Octopus.Tentacle.Tests.Commands
 {
@@ -19,7 +20,8 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void ShouldThrowExceptionWhenNoCertificateIsSpecified()
         {
-            var command = CreateCommand();
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector);
 
             var exception = Assert.Throws<ControlledFailureException>(() => command.StartWith());
             exception.Message.Should().Be("Please specify the certificate to import.");
@@ -28,7 +30,8 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void ShouldThrowExceptionWhenMultipleCertificatesAreSpecified()
         {
-            var command = CreateCommand();
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector);
 
             var exception = Assert.Throws<ControlledFailureException>(() => command.StartWith("-r", "-b qwerty"));
             exception.Message.Should().Be("Please specify only one of either from-registry or from-file or from-base64");
@@ -38,7 +41,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldImportCertificateFromBase64()
         {
             var configuration = Substitute.For<IWritableTentacleConfiguration>();
-            var command = CreateCommand(configuration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, configuration);
 
             var mockCert = new CertificateGenerator(new NullLog()).GenerateNew("CN=Hello");
             var base64Cert = Convert.ToBase64String(mockCert.RawData);
@@ -47,20 +51,13 @@ namespace Octopus.Tentacle.Tests.Commands
             configuration.Received().ImportCertificate(Arg.Is<X509Certificate2>(cert => cert.Thumbprint == mockCert.Thumbprint));
         }
 
-        static ImportCertificateCommand CreateCommand(IWritableTentacleConfiguration? configuration = null)
+        static ImportCertificateCommand CreateCommand(IApplicationInstanceSelector selector, IWritableTentacleConfiguration? configuration = null)
         {
             configuration ??= Substitute.For<IWritableTentacleConfiguration>();
             return new ImportCertificateCommand(new Lazy<IWritableTentacleConfiguration>(() => configuration),
                 Substitute.For<ISystemLog>(),
-                UnnamedInstanceSelector(),
+                selector,
                 Substitute.For<ILogFileOnlyLogger>());
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
         }
     }
 }

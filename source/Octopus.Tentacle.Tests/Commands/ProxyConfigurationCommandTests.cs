@@ -26,7 +26,8 @@ namespace Octopus.Tentacle.Tests.Commands
             const string expectedPassword = "do or do not, there is no try";
             const int expectedProxyPort = 8888;
 
-            var command = CreateCommand(config);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, config);
 
             EnableACustomProxy();
             config.Value.UseDefaultProxy.Should().BeFalse(because: "we're using a custom proxy now");
@@ -60,7 +61,8 @@ namespace Octopus.Tentacle.Tests.Commands
             var octopusFileSystem = new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>());
             using var homeDirectory = new TemporaryDirectory(octopusFileSystem);
             var config = NewProxyConfiguration(octopusFileSystem, homeDirectory);
-            var command = CreateCommand(config);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, config);
 
             EnableTheDefaultProxy(command);
 
@@ -75,7 +77,8 @@ namespace Octopus.Tentacle.Tests.Commands
             var octopusFileSystem = new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>());
             using var homeDirectory = new TemporaryDirectory(octopusFileSystem);
             var config = NewProxyConfiguration(octopusFileSystem, homeDirectory);
-            var command = CreateCommand(config);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, config);
 
             EnableAnIncorrectlySuppliedProxyHost();
 
@@ -105,16 +108,9 @@ namespace Octopus.Tentacle.Tests.Commands
             return new Lazy<IWritableProxyConfiguration>(() => new WritableProxyConfiguration(new XmlFileKeyValueStore(octopusFileSystem, configFile, encryptor: TestMachineKeyEncryptor.Current)));
         }
 
-        static ProxyConfigurationCommand CreateCommand(Lazy<IWritableProxyConfiguration> configuration)
+        static ProxyConfigurationCommand CreateCommand(IApplicationInstanceSelector selector, Lazy<IWritableProxyConfiguration> configuration)
         {
-            return new ProxyConfigurationCommand(configuration, UnnamedInstanceSelector(), Substitute.For<ISystemLog>(), Substitute.For<ILogFileOnlyLogger>());
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
+            return new ProxyConfigurationCommand(configuration, selector, Substitute.For<ISystemLog>(), Substitute.For<ILogFileOnlyLogger>());
         }
     }
 }

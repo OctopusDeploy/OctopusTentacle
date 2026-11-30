@@ -19,16 +19,9 @@ namespace Octopus.Tentacle.Tests.Commands
         const string Thumb1 = "Thumbprint1";
         const string Thumb2 = "Thumbprint2";
 
-        ICommand command;
-        StubTentacleConfiguration configuration;
-
-        [SetUp]
-        public void SetUp()
+        static ICommand CreateCommand(IWritableTentacleConfiguration configuration, IApplicationInstanceSelector selector)
         {
-            configuration = new StubTentacleConfiguration();
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(info => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            command = new ServerCommsCommand(
+            return new ServerCommsCommand(
                 new Lazy<IWritableTentacleConfiguration>(() => configuration),
                 new InMemoryLog(),
                 selector,
@@ -36,7 +29,7 @@ namespace Octopus.Tentacle.Tests.Commands
                 );
         }
 
-        void Execute(string thumbprint, CommunicationStyle style, string? host = null, string? port = null)
+        static void Execute(ICommand command, string thumbprint, CommunicationStyle style, string? host = null, string? port = null)
         {
             var parameters = new List<string>
             {
@@ -56,11 +49,6 @@ namespace Octopus.Tentacle.Tests.Commands
             );
         }
 
-        void AddTrusts(params string[] thumbprints)
-        {
-            configuration.TrustedOctopusThumbprints = thumbprints;
-        }
-
         static void Assert(OctopusServerConfiguration server, string thumbprint, CommunicationStyle style, Uri address)
         {
             server.Thumbprint.Should().Be(thumbprint);
@@ -75,7 +63,9 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void NoTrusts()
         {
-            Action action = () => Execute(Thumb1, CommunicationStyle.TentaclePassive);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Configuration, tentacle.Selector);
+            Action action = () => Execute(command, Thumb1, CommunicationStyle.TentaclePassive);
             action.Should().Throw<ControlledFailureException>()
                 .WithMessage("Before server communications can be modified, trust must be established with the configure command");
         }
@@ -83,19 +73,23 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddPassive()
         {
-            AddTrusts(Thumb1);
-            Execute(Thumb1, CommunicationStyle.TentaclePassive);
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers(Thumb1).Build();
+            var command = CreateCommand(tentacle.Configuration, tentacle.Selector);
 
-            configuration.TrustedOctopusServers.Should().HaveCount(1);
-            var server = configuration.TrustedOctopusServers.First();
+            Execute(command, Thumb1, CommunicationStyle.TentaclePassive);
+
+            tentacle.Configuration.TrustedOctopusServers.Should().HaveCount(1);
+            var server = tentacle.Configuration.TrustedOctopusServers.First();
             Assert(server, Thumb1, CommunicationStyle.TentaclePassive, null);
         }
 
         [Test]
         public void AddActiveNoHost()
         {
-            AddTrusts(Thumb1);
-            Action action = () => Execute(Thumb1, CommunicationStyle.TentacleActive, null, "1234");
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers(Thumb1).Build();
+            var command = CreateCommand(tentacle.Configuration, tentacle.Selector);
+
+            Action action = () => Execute(command, Thumb1, CommunicationStyle.TentacleActive, null, "1234");
             action.Should().Throw<ControlledFailureException>()
                 .WithMessage("Please provide either the server hostname or websocket address, e.g. --host=OCTOPUS");
         }
@@ -103,9 +97,11 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddActiveNoPort()
         {
-            AddTrusts(Thumb1);
+            var configuration = new StubTentacleConfiguration { TrustedOctopusThumbprints = new[] { Thumb1 } };
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", null);
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", null);
 
             configuration.TrustedOctopusServers.Should().HaveCount(1);
             var server = configuration.TrustedOctopusServers.First();
@@ -115,9 +111,11 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddActive()
         {
-            AddTrusts(Thumb1);
+            var configuration = new StubTentacleConfiguration { TrustedOctopusThumbprints = new[] { Thumb1 } };
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
 
             configuration.TrustedOctopusServers.Should().HaveCount(1);
             var server = configuration.TrustedOctopusServers.First();
@@ -127,12 +125,13 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddPassive1ThenActive1()
         {
-            AddTrusts(Thumb1);
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers(Thumb1).Build();
+            var command = CreateCommand(tentacle.Configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentaclePassive);
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentaclePassive);
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
 
-            var servers = configuration.TrustedOctopusServers.ToArray();
+            var servers = tentacle.Configuration.TrustedOctopusServers.ToArray();
             servers.Should().HaveCount(2);
             Assert(servers[0], Thumb1, CommunicationStyle.TentaclePassive, null);
             Assert(servers[1], Thumb1, CommunicationStyle.TentacleActive, new Uri("https://example.com:1234"));
@@ -141,12 +140,13 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddActive1ThenPassive1()
         {
-            AddTrusts(Thumb1);
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers(Thumb1).Build();
+            var command = CreateCommand(tentacle.Configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
-            Execute(Thumb1, CommunicationStyle.TentaclePassive);
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentaclePassive);
 
-            var servers = configuration.TrustedOctopusServers.ToArray();
+            var servers = tentacle.Configuration.TrustedOctopusServers.ToArray();
             servers.Should().HaveCount(2);
             Assert(servers[0], Thumb1, CommunicationStyle.TentacleActive, new Uri("https://example.com:1234"));
             Assert(servers[1], Thumb1, CommunicationStyle.TentaclePassive, null);
@@ -155,10 +155,12 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddPassive1ThenActive2()
         {
-            AddTrusts(Thumb1, Thumb2);
+            var configuration = new StubTentacleConfiguration { TrustedOctopusThumbprints = new[] { Thumb1, Thumb2 } };
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentaclePassive);
-            Execute(Thumb2, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentaclePassive);
+            Execute(command, Thumb2, CommunicationStyle.TentacleActive, "example.com", "1234");
 
             var servers = configuration.TrustedOctopusServers.ToArray();
             servers.Should().HaveCount(2);
@@ -169,12 +171,13 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddPassive1ThenPassive2()
         {
-            AddTrusts(Thumb1, Thumb2);
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers(Thumb1, Thumb2).Build();
+            var command = CreateCommand(tentacle.Configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentaclePassive);
-            Execute(Thumb2, CommunicationStyle.TentaclePassive);
+            Execute(command, Thumb1, CommunicationStyle.TentaclePassive);
+            Execute(command, Thumb2, CommunicationStyle.TentaclePassive);
 
-            var servers = configuration.TrustedOctopusServers.ToArray();
+            var servers = tentacle.Configuration.TrustedOctopusServers.ToArray();
             servers.Should().HaveCount(2);
             Assert(servers[0], Thumb1, CommunicationStyle.TentaclePassive, null);
             Assert(servers[1], Thumb2, CommunicationStyle.TentaclePassive, null);
@@ -183,10 +186,12 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddActive1ThenActive2()
         {
-            AddTrusts(Thumb1, Thumb2);
+            var configuration = new StubTentacleConfiguration { TrustedOctopusThumbprints = new[] { Thumb1, Thumb2 } };
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
-            Execute(Thumb2, CommunicationStyle.TentacleActive, "foo.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb2, CommunicationStyle.TentacleActive, "foo.com", "1234");
 
             var servers = configuration.TrustedOctopusServers.ToArray();
             servers.Should().HaveCount(2);
@@ -197,10 +202,12 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddActive1ThenActive1SameAddress()
         {
-            AddTrusts(Thumb1);
+            var configuration = new StubTentacleConfiguration { TrustedOctopusThumbprints = new[] { Thumb1 } };
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "EXAMPLE.cOm", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "EXAMPLE.cOm", "1234");
 
             configuration.TrustedOctopusServers.Should().HaveCount(1);
             var server = configuration.TrustedOctopusServers.First();
@@ -210,10 +217,12 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void AddActive1ThenActive1DifferentAddress()
         {
-            AddTrusts(Thumb1);
+            var configuration = new StubTentacleConfiguration { TrustedOctopusThumbprints = new[] { Thumb1 } };
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(configuration, tentacle.Selector);
 
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
-            Execute(Thumb1, CommunicationStyle.TentacleActive, "foo.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "example.com", "1234");
+            Execute(command, Thumb1, CommunicationStyle.TentacleActive, "foo.com", "1234");
 
             var servers = configuration.TrustedOctopusServers.ToArray();
             servers.Should().HaveCount(2);

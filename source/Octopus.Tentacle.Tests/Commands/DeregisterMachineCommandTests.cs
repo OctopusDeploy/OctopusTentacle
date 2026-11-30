@@ -6,13 +6,11 @@ using NSubstitute;
 using NUnit.Framework;
 using Octopus.Client;
 using Octopus.Client.Model;
-using Octopus.Tentacle.Certificates;
 using Octopus.Tentacle.Commands;
 using Octopus.Tentacle.Commands.OptionSets;
 using Octopus.Tentacle.Configuration;
 using Octopus.Tentacle.Configuration.Instances;
 using Octopus.Tentacle.Core.Diagnostics;
-using Octopus.Tentacle.Diagnostics;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Support;
 
@@ -26,12 +24,8 @@ namespace Octopus.Tentacle.Tests.Commands
             const string expectedThumbPrint1 = "ABCDEFGHIJKLMNOP";
             const string expectedThumbPrint2 = "1234124123412344";
 
-            var configuration = new StubTentacleConfiguration
-            {
-                TrustedOctopusThumbprints = new List<string> { "NON-MATCHING-THUMBPRINT" },
-                TentacleCertificate = new CertificateGenerator(new NullLog()).GenerateNew($"CN={Guid.NewGuid()}")
-            };
-            var command = CreateCommand(configuration);
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers("NON-MATCHING-THUMBPRINT").WithNewCertificate().Build();
+            var command = CreateCommand(tentacle.Configuration);
             var asyncRepository = Substitute.For<IOctopusSpaceAsyncRepository>();
 
             var matchingMachines = new List<MachineResource>
@@ -50,13 +44,9 @@ namespace Octopus.Tentacle.Tests.Commands
         public async Task ShouldDeregisterIfServerExistsIndependOfTentacleConfiguration()
         {
             const string expectedThumbPrint = "ABCDEFGHIJKLMNOP";
-            var configuration = new StubTentacleConfiguration
-            {
-                TrustedOctopusThumbprints = new List<string> { "NON-MATCHING-THUMBPRINT" },
-                TentacleCertificate = new CertificateGenerator(new NullLog()).GenerateNew($"CN={Guid.NewGuid()}")
-            };
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers("NON-MATCHING-THUMBPRINT").WithNewCertificate().Build();
             var log = Substitute.For<ISystemLog>();
-            var command = CreateCommand(configuration, log);
+            var command = CreateCommand(tentacle.Configuration, log);
             var asyncRepository = Substitute.For<IOctopusSpaceAsyncRepository>();
 
             asyncRepository.Certificates.GetOctopusCertificate()
@@ -79,13 +69,9 @@ namespace Octopus.Tentacle.Tests.Commands
         public async Task ShouldDeleteWhenMatchesThumbprint()
         {
             const string expectedThumbPrint = "ABCDEFGHIJKLMNOP";
-            var configuration = new StubTentacleConfiguration
-            {
-                TrustedOctopusThumbprints = new List<string> { expectedThumbPrint },
-                TentacleCertificate = new CertificateGenerator(new NullLog()).GenerateNew($"CN={Guid.NewGuid()}")
-            };
+            using var tentacle = new TentacleConfigurationBuilder().WithTrustedOctopusServers(expectedThumbPrint).WithNewCertificate().Build();
             var log = Substitute.For<ISystemLog>();
-            var command = CreateCommand(configuration, log);
+            var command = CreateCommand(tentacle.Configuration, log);
             var asyncRepository = Substitute.For<IOctopusSpaceAsyncRepository>();
 
             asyncRepository.Certificates.GetOctopusCertificate()

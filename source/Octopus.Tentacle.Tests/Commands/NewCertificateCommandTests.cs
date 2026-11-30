@@ -4,10 +4,10 @@ using NUnit.Framework;
 using Octopus.Tentacle.Certificates;
 using Octopus.Tentacle.Commands;
 using Octopus.Tentacle.Configuration;
-using Octopus.Tentacle.Configuration.Instances;
 using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Commands.Support;
+using Octopus.Tentacle.Tests.Support;
 
 namespace Octopus.Tentacle.Tests.Commands
 {
@@ -17,30 +17,23 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldCreateNewCertificateAndWriteThumbprintToStdout()
         {
             var log = Substitute.For<ISystemLog>();
-            var configuration = new StubTentacleConfiguration();
-            var command = CreateCommand(configuration, log);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle, log);
 
             command.StartWith();
 
-            Assert.That(configuration.TentacleCertificate, Is.Not.Null);
+            Assert.That(tentacle.Configuration.TentacleCertificate, Is.Not.Null);
 
-            log.Received().Info(configuration.TentacleCertificate.Thumbprint);
+            log.Received().Info(tentacle.Configuration.TentacleCertificate.Thumbprint);
         }
 
-        static NewCertificateCommand CreateCommand(StubTentacleConfiguration configuration, ISystemLog log)
+        static NewCertificateCommand CreateCommand(TemporaryTentacleConfiguration tentacle, ISystemLog log)
         {
-            return new NewCertificateCommand(new Lazy<IWritableTentacleConfiguration>(() => configuration),
+            return new NewCertificateCommand(new Lazy<IWritableTentacleConfiguration>(() => tentacle.Configuration),
                 log,
-                UnnamedInstanceSelector(),
+                tentacle.Selector,
                 new Lazy<ICertificateGenerator>(() => Substitute.For<ICertificateGenerator>()),
                 Substitute.For<ILogFileOnlyLogger>());
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
         }
     }
 }

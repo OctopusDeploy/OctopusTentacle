@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Linq;
 using NSubstitute;
 using Octopus.Tentacle.Certificates;
 using Octopus.Tentacle.Configuration;
 using Octopus.Tentacle.Configuration.Instances;
 using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Diagnostics;
+using Octopus.Tentacle.Kubernetes.Configuration;
 using Octopus.Tentacle.Util;
 
 namespace Octopus.Tentacle.Tests.Support
@@ -13,10 +15,24 @@ namespace Octopus.Tentacle.Tests.Support
     class TentacleConfigurationBuilder
     {
         string settings = "";
+        string[] trustedThumbprints = Array.Empty<string>();
+        bool generateCertificate;
 
         public TentacleConfigurationBuilder WithCertificateThumbprint(string thumbprint)
         {
             settings += $"<set key=\"Tentacle.CertificateThumbprint\">{thumbprint}</set>";
+            return this;
+        }
+
+        public TentacleConfigurationBuilder WithTrustedOctopusServers(params string[] thumbprints)
+        {
+            trustedThumbprints = thumbprints;
+            return this;
+        }
+
+        public TentacleConfigurationBuilder WithNewCertificate()
+        {
+            generateCertificate = true;
             return this;
         }
 
@@ -26,10 +42,16 @@ namespace Octopus.Tentacle.Tests.Support
             var directory = new TemporaryDirectory(fileSystem);
             var configFile = Path.Combine(directory.DirectoryPath, "Tentacle.config");
             File.WriteAllText(configFile, $"<?xml version=\"1.0\" encoding=\"utf-8\"?><octopus-settings>{settings}</octopus-settings>");
-            var store = new XmlFileKeyValueStore(fileSystem, configFile, encryptor: TestMachineKeyEncryptor.Current);
 
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, configFile, store, store, null));
+            var log = Substitute.For<ISystemLog>();
+            var selector = new ApplicationInstanceSelector(
+                ApplicationName.Tentacle,
+                new ApplicationInstanceStore(ApplicationName.Tentacle, log, fileSystem, new NullRegistryApplicationInstanceStore()),
+                new StartUpConfigFileInstanceRequest(configFile),
+                Array.Empty<IApplicationConfigurationContributor>(),
+                new Lazy<ConfigMapKeyValueStore>(() => throw new InvalidOperationException("A config file instance does not use a ConfigMap")),
+                fileSystem,
+                log);
 
             var configuration = new WritableTentacleConfiguration(
                 selector,
@@ -38,6 +60,12 @@ namespace Octopus.Tentacle.Tests.Support
                 Substitute.For<IProxyConfiguration>(),
                 Substitute.For<IPollingProxyConfiguration>(),
                 Substitute.For<ISystemLog>());
+
+            if (trustedThumbprints.Any())
+                configuration.SetTrustedOctopusServers(trustedThumbprints.Select(t => new OctopusServerConfiguration(t)));
+
+            if (generateCertificate)
+                configuration.GenerateNewCertificate();
 
             return new TemporaryTentacleConfiguration(directory, configuration, selector);
         }
