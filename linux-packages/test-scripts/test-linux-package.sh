@@ -94,5 +94,32 @@ done
 echo "The machine key was given to the owner of the configuration."
 echo ""
 
+# Answer the polling Tentacle prompts with defaults. The stub sudo fails the first configuration command, so nothing is configured,
+# and the stub hostname stands in for the real one, which minimal images such as amazonlinux don't have.
+# Skipped on images without xargs (amazonlinux), which the script needs to read environments and roles.
+if ! command -v xargs > /dev/null; then
+  echo "Skipping the configure-tentacle.sh check: this image has no xargs."
+else
+  STUB_DIR=$(mktemp -d)
+  printf '#!/bin/sh\nexit 1\n' > "$STUB_DIR/sudo"
+  printf '#!/bin/sh\necho package-test-host\n' > "$STUB_DIR/hostname"
+  chmod +x "$STUB_DIR/sudo" "$STUB_DIR/hostname"
+  CONFIGURE_ANSWERS=$'configure-script-test\n2\n\n\nhttp://localhost:1\n\nAPI-TEST\n\n\n\n\n\nTest\ntest\n\n'
+  CONFIGURE_OUTPUT=$(PATH="$STUB_DIR:$PATH" timeout 60 bash /opt/octopus/tentacle/configure-tentacle.sh <<< "$CONFIGURE_ANSWERS" 2>&1 || true)
+
+  if [[ "$CONFIGURE_OUTPUT" == *"configure-tentacle.sh: line "* ]]; then
+    echo "configure-tentacle.sh hit a bash error while prompting for a polling Tentacle:"
+    echo "$CONFIGURE_OUTPUT"
+    exit 1
+  fi
+  if [[ "$CONFIGURE_OUTPUT" != *'--server-comms-port "10943"'* ]]; then
+    echo "configure-tentacle.sh did not default a polling Tentacle to comms port 10943:"
+    echo "$CONFIGURE_OUTPUT"
+    exit 1
+  fi
+  echo "configure-tentacle.sh prompts for a polling Tentacle without bash errors."
+fi
+echo ""
+
 echo "All tests passed."
 echo ""
