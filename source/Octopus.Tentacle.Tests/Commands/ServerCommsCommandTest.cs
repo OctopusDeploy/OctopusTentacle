@@ -7,7 +7,6 @@ using NUnit.Framework;
 using Octopus.Client.Model;
 using Octopus.Tentacle.Commands;
 using Octopus.Tentacle.Configuration;
-using Octopus.Tentacle.Configuration.Instances;
 using Octopus.Tentacle.Internals.Options;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Support;
@@ -21,19 +20,25 @@ namespace Octopus.Tentacle.Tests.Commands
 
         ICommand command;
         StubTentacleConfiguration configuration;
+        TemporaryTentacleConfiguration tentacle;
 
         [SetUp]
         public void SetUp()
         {
             configuration = new StubTentacleConfiguration();
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(info => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
+            tentacle = new TentacleConfigurationBuilder().Build();
             command = new ServerCommsCommand(
                 new Lazy<IWritableTentacleConfiguration>(() => configuration),
                 new InMemoryLog(),
-                selector,
+                tentacle.Selector,
                 Substitute.For<ILogFileOnlyLogger>()
                 );
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            tentacle.Dispose();
         }
 
         void Execute(string thumbprint, CommunicationStyle style, string? host = null, string? port = null)

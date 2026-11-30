@@ -8,6 +8,7 @@ using Octopus.Tentacle.Configuration.Instances;
 using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Commands.Support;
+using Octopus.Tentacle.Tests.Support;
 
 namespace Octopus.Tentacle.Tests.Commands
 {
@@ -17,7 +18,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldSetThePollingConnectionCount()
         {
             var tentacleConfiguration = new StubTentacleConfiguration();
-            var command = CreateCommand(tentacleConfiguration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, tentacleConfiguration);
 
             command.StartWith("--pollingConnectionCount=5");
             tentacleConfiguration.PollingConnectionCount.Should().Be(5);
@@ -27,7 +29,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldFailWhenNoCountProvided()
         {
             var tentacleConfiguration = new StubTentacleConfiguration();
-            var command = CreateCommand(tentacleConfiguration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, tentacleConfiguration);
 
             Action start = () => command.StartWith();
             start.Should().Throw<ControlledFailureException>();
@@ -38,7 +41,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldFailWhenCountIsLessThanOne()
         {
             var tentacleConfiguration = new StubTentacleConfiguration();
-            var command = CreateCommand(tentacleConfiguration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, tentacleConfiguration);
 
             Action start = () => command.StartWith("--pollingConnectionCount=0");
             start.Should().Throw<ControlledFailureException>();
@@ -49,26 +53,20 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldFailWithAFriendlyErrorWhenCountIsNotANumber()
         {
             var tentacleConfiguration = new StubTentacleConfiguration();
-            var command = CreateCommand(tentacleConfiguration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, tentacleConfiguration);
 
             Action start = () => command.StartWith("--pollingConnectionCount=notanumber");
             start.Should().Throw<ControlledFailureException>().WithMessage("*not a valid whole number*");
             tentacleConfiguration.PollingConnectionCount.Should().BeNull();
         }
 
-        static SetPollingConnectionCountCommand CreateCommand(StubTentacleConfiguration configuration)
+        static SetPollingConnectionCountCommand CreateCommand(IApplicationInstanceSelector selector, StubTentacleConfiguration configuration)
         {
             return new SetPollingConnectionCountCommand(new Lazy<IWritableTentacleConfiguration>(() => configuration),
-                UnnamedInstanceSelector(),
+                selector,
                 Substitute.For<ISystemLog>(),
                 Substitute.For<ILogFileOnlyLogger>());
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
         }
     }
 }

@@ -20,6 +20,7 @@ using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Diagnostics;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Commands.Support;
+using Octopus.Tentacle.Tests.Support;
 
 namespace Octopus.Tentacle.Tests.Commands
 {
@@ -29,7 +30,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterListeningWorker()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             command.StartWith("--workerpool=SomePool",
                 "--server=http://localhost",
@@ -63,7 +65,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingWorker()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             AssertPollingWorkerRegistered(registration, command, "https://localhost:10943/", "--server-comms-port=10943");
         }
@@ -72,7 +75,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingWorkerOverDefaultPort()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             AssertPollingWorkerRegistered(registration, command, "https://localhost:10943/");
         }
@@ -81,7 +85,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingWorkerOverCustomCommsPort()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             AssertPollingWorkerRegistered(registration, command, "https://localhost:123/", "--server-comms-port=123");
         }
@@ -90,7 +95,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingWorkerOverCustomCommsAddressAndServerCommsPort()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             AssertPollingWorkerRegistered(registration, command, 
                 "https://polling.localhost:456/",
@@ -102,7 +108,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingWorkerOverCustomCommsAddressWithPort()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             AssertPollingWorkerRegistered(registration, command, 
                 "https://polling.localhost:123/",
@@ -113,7 +120,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingWorkerOverCustomCommsAddressWithDefaultHttpsPort()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             AssertPollingWorkerRegistered(registration, command, 
                 "https://polling.localhost/",
@@ -124,7 +132,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldDoNothingWhenWorkerIsAlreadyRegistered()
         {
             var registration = new Registration("2018.4");
-            var command = CreateCommand(registration);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration);
 
             registration.Configuration.IsRegistered.Returns(true);
             
@@ -182,12 +191,12 @@ namespace Octopus.Tentacle.Tests.Commands
             registration.Operation.Received().ExecuteAsync(registration.Repository);
         }
 
-        static RegisterKubernetesWorkerCommand CreateCommand(Registration registration)
+        static RegisterKubernetesWorkerCommand CreateCommand(IApplicationInstanceSelector selector, Registration registration)
         {
             return new RegisterKubernetesWorkerCommand(new Lazy<IRegisterKubernetesWorkerOperation>(() => registration.Operation),
                 new Lazy<IWritableTentacleConfiguration>(() => registration.Configuration),
                 registration.Log,
-                UnnamedInstanceSelector(),
+                selector,
                 new Lazy<IOctopusServerChecker>(() => registration.ServerChecker),
                 new ProxyConfigParser(),
                 registration.ClientInitializer,
@@ -235,13 +244,6 @@ namespace Octopus.Tentacle.Tests.Commands
             public IOctopusClientInitializer ClientInitializer { get; }
             public IOctopusAsyncRepository Repository { get; }
             public X509Certificate2 Certificate { get; }
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
         }
     }
 }

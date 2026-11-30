@@ -23,7 +23,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             using var homeDirectory = NewHomeDirectory();
             var clock = Substitute.For<IClock>();
-            var command = CreateCommand(homeDirectory.DirectoryPath, clock);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, homeDirectory.DirectoryPath, clock);
 
             var now = new DateTime(2026, 5, 26, 12, 0, 0, DateTimeKind.Utc);
             WriteHeartbeatWithMtime(homeDirectory, now);
@@ -39,7 +40,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             using var homeDirectory = NewHomeDirectory();
             var clock = Substitute.For<IClock>();
-            var command = CreateCommand(homeDirectory.DirectoryPath, clock);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, homeDirectory.DirectoryPath, clock);
 
             var now = new DateTime(2026, 5, 26, 12, 0, 0, DateTimeKind.Utc);
             WriteHeartbeatWithMtime(homeDirectory, now);
@@ -56,7 +58,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             using var homeDirectory = NewHomeDirectory();
             var clock = Substitute.For<IClock>();
-            var command = CreateCommand(homeDirectory.DirectoryPath, clock);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, homeDirectory.DirectoryPath, clock);
 
             clock.GetUtcTime().Returns(DateTimeOffset.UtcNow);
 
@@ -71,7 +74,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             using var homeDirectory = NewHomeDirectory();
             var clock = Substitute.For<IClock>();
-            var command = CreateCommand(homeDirectory.DirectoryPath, clock);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, homeDirectory.DirectoryPath, clock);
 
             var now = new DateTime(2026, 5, 26, 12, 0, 0, DateTimeKind.Utc);
             WriteHeartbeatWithMtime(homeDirectory, now);
@@ -87,7 +91,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             using var homeDirectory = NewHomeDirectory();
             var clock = Substitute.For<IClock>();
-            var command = CreateCommand(homeDirectory.DirectoryPath, clock);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, homeDirectory.DirectoryPath, clock);
 
             var now = new DateTime(2026, 5, 26, 12, 0, 0, DateTimeKind.Utc);
             WriteHeartbeatWithMtime(homeDirectory, now);
@@ -104,7 +109,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             using var homeDirectory = NewHomeDirectory();
             var clock = Substitute.For<IClock>();
-            var command = CreateCommand(homeDirectory.DirectoryPath, clock);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, homeDirectory.DirectoryPath, clock);
 
             var now = new DateTime(2026, 5, 26, 12, 0, 0, DateTimeKind.Utc);
             WriteHeartbeatWithMtime(homeDirectory, now);
@@ -128,23 +134,16 @@ namespace Octopus.Tentacle.Tests.Commands
             File.SetLastWriteTimeUtc(heartbeatPath, mtimeUtc);
         }
 
-        static LivezCommand CreateCommand(string homeDirectory, IClock clock)
+        static LivezCommand CreateCommand(IApplicationInstanceSelector selector, string homeDirectory, IClock clock)
         {
             var homeConfiguration = Substitute.For<IHomeConfiguration>();
             homeConfiguration.HomeDirectory.Returns(homeDirectory);
 
             return new LivezCommand(new Lazy<IHomeConfiguration>(() => homeConfiguration),
                 clock,
-                UnnamedInstanceSelector(),
+                selector,
                 Substitute.For<ISystemLog>(),
                 Substitute.For<ILogFileOnlyLogger>());
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
         }
     }
 }

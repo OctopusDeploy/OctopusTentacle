@@ -22,6 +22,7 @@ using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Diagnostics;
 using Octopus.Tentacle.Startup;
 using Octopus.Tentacle.Tests.Commands.Support;
+using Octopus.Tentacle.Tests.Support;
 using Octopus.Tentacle.Tests.Support.TestAttributes;
 
 namespace Octopus.Tentacle.Tests.Commands
@@ -35,7 +36,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterListeningTentacle()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             command.StartWith("--env=Development",
                   "--server=http://localhost",
@@ -76,7 +78,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacle()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, "https://localhost:10943/", "--server-comms-port=10943");
         }
@@ -85,7 +88,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacleOverDefaultPort()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, "https://localhost:10943/");
         }
@@ -94,7 +98,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacleOverCustomCommsPort()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, "https://localhost:123/", "--server-comms-port=123");
         }
@@ -103,7 +108,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacleOverCustomCommsAddressAndServerCommsPort()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, 
                 "https://polling.localhost:456/",
@@ -115,7 +121,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacleOverCustomCommsAddressWithPort()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, 
                 "https://polling.localhost:123/",
@@ -126,7 +133,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacleOverCustomCommsAddressWithDefaultHttpsPort()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, 
                 "https://polling.localhost/",
@@ -137,7 +145,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldDefaultPollingConnectionCountToOneWhenRegisteringAPollingTentacle()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             AssertPollingTentacleRegistered(registration, command, "https://localhost:10943/");
             registration.Configuration.Received().SetPollingConnectionCount(1);
@@ -147,7 +156,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldNotSetPollingConnectionCountWhenRegisteringAListeningTentacle()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             command.StartWith("--env=Development",
                 "--server=http://localhost",
@@ -210,7 +220,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             var registration = new Registration("3.0");
             var trustPrompt = OperatorWhoTrusts();
-            var command = CreateCommand(registration, trustPrompt);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, trustPrompt);
 
             StartWebSocketRegistration(registration, command, SslPolicyErrors.None);
 
@@ -227,7 +238,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             var registration = new Registration("3.0");
             var trustPrompt = OperatorWhoTrusts();
-            var command = CreateCommand(registration, trustPrompt);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, trustPrompt);
 
             trustPrompt.Confirm(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
@@ -243,7 +255,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             var registration = new Registration("3.0");
             var trustPrompt = OperatorWhoTrusts();
-            var command = CreateCommand(registration, trustPrompt);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, trustPrompt);
 
             trustPrompt.CanPrompt.Returns(false);
 
@@ -258,7 +271,8 @@ namespace Octopus.Tentacle.Tests.Commands
         {
             var registration = new Registration("3.0");
             var trustPrompt = OperatorWhoTrusts();
-            var command = CreateCommand(registration, trustPrompt);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, trustPrompt);
 
             StartWebSocketRegistration(registration, command, SslPolicyErrors.RemoteCertificateChainErrors,
                 $"--server-web-socket-thumbprint={WebSocketSslThumbprint}");
@@ -274,7 +288,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldNotTrustAWebSocketServerWhoseCertificateDoesNotMatchTheSuppliedThumbprint()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             Assert.Throws<ControlledFailureException>(() => StartWebSocketRegistration(registration, command, SslPolicyErrors.None,
                 "--server-web-socket-thumbprint=0123456789ABCDEF0123456789ABCDEF01234567"));
@@ -286,7 +301,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRejectAServerWebSocketThumbprintWithoutAServerWebSocketAddress()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             var ex = Assert.Throws<ControlledFailureException>(() => command.StartWith("--env=Development",
                 "--server=http://localhost",
@@ -304,7 +320,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldReuseSubscriptionIdForPollingTentacleIfReRegistering()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             var subscriptionId = "poll://xz6h25sh28shx52/";
             var octopusServerConfiguration = new OctopusServerConfiguration(registration.ServerThumbprint)
@@ -340,7 +357,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void DoesntReuseSubscriptionIdForPollingTentacleIfNewRegistration()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             var subscriptionId = "poll://xz6h25sh28shx52/";
             var octopusServerConfiguration = new OctopusServerConfiguration(registration.ServerThumbprint)
@@ -376,7 +394,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldRegisterPollingTentacleWithCustomServerSubscriptionId()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             var subscriptionId = "poll://xz6h25sh28shx52/";
 
@@ -407,7 +426,8 @@ namespace Octopus.Tentacle.Tests.Commands
         public void ShouldThrowExceptionWhenCustomServerSubscriptionIdDoesNotHaveCorrectScheme()
         {
             var registration = new Registration("3.0");
-            var command = CreateCommand(registration, OperatorWhoTrusts());
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = CreateCommand(tentacle.Selector, registration, OperatorWhoTrusts());
 
             var ex = Assert.Throws<ControlledFailureException>(() => 
             command.StartWith("--env=Development",
@@ -451,12 +471,12 @@ namespace Octopus.Tentacle.Tests.Commands
             return trustPrompt;
         }
 
-        static RegisterMachineCommand CreateCommand(Registration registration, IPrompt trustPrompt)
+        static RegisterMachineCommand CreateCommand(IApplicationInstanceSelector selector, Registration registration, IPrompt trustPrompt)
         {
             return new RegisterMachineCommand(new Lazy<IRegisterMachineOperation>(() => registration.Operation),
                 new Lazy<IWritableTentacleConfiguration>(() => registration.Configuration),
                 registration.Log,
-                UnnamedInstanceSelector(),
+                selector,
                 new Lazy<IOctopusServerChecker>(() => registration.ServerChecker),
                 new ProxyConfigParser(),
                 registration.ClientInitializer,
@@ -504,13 +524,6 @@ namespace Octopus.Tentacle.Tests.Commands
             public IOctopusClientInitializer ClientInitializer { get; }
             public IOctopusAsyncRepository Repository { get; }
             public X509Certificate2 Certificate { get; }
-        }
-
-        static IApplicationInstanceSelector UnnamedInstanceSelector()
-        {
-            var selector = Substitute.For<IApplicationInstanceSelector>();
-            selector.Current.Returns(_ => new ApplicationInstanceConfiguration(null, null!, null!, null!, null));
-            return selector;
         }
     }
 }
