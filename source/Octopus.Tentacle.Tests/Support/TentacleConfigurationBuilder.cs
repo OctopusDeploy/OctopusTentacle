@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using NSubstitute;
 using Octopus.Tentacle.Certificates;
 using Octopus.Tentacle.Configuration;
@@ -14,10 +15,24 @@ namespace Octopus.Tentacle.Tests.Support
     class TentacleConfigurationBuilder
     {
         string settings = "";
+        string[] trustedThumbprints = Array.Empty<string>();
+        bool generateCertificate;
 
         public TentacleConfigurationBuilder WithCertificateThumbprint(string thumbprint)
         {
             settings += $"<set key=\"Tentacle.CertificateThumbprint\">{thumbprint}</set>";
+            return this;
+        }
+
+        public TentacleConfigurationBuilder WithTrustedOctopusServers(params string[] thumbprints)
+        {
+            trustedThumbprints = thumbprints;
+            return this;
+        }
+
+        public TentacleConfigurationBuilder WithNewCertificate()
+        {
+            generateCertificate = true;
             return this;
         }
 
@@ -45,6 +60,12 @@ namespace Octopus.Tentacle.Tests.Support
                 Substitute.For<IProxyConfiguration>(),
                 Substitute.For<IPollingProxyConfiguration>(),
                 Substitute.For<ISystemLog>());
+
+            if (trustedThumbprints.Any())
+                configuration.SetTrustedOctopusServers(trustedThumbprints.Select(t => new OctopusServerConfiguration(t)));
+
+            if (generateCertificate)
+                configuration.GenerateNewCertificate();
 
             return new TemporaryTentacleConfiguration(directory, configuration, selector);
         }

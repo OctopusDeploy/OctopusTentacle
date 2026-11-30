@@ -6,7 +6,7 @@ using NUnit.Framework;
 using Octopus.Tentacle.Communications;
 using Octopus.Tentacle.Configuration;
 using Octopus.Tentacle.Core.Util;
-using Octopus.Tentacle.Tests.Commands;
+using Octopus.Tentacle.Tests.Support;
 
 namespace Octopus.Tentacle.Tests.Communications
 {
@@ -16,7 +16,8 @@ namespace Octopus.Tentacle.Tests.Communications
         [NonParallelizable]
         public void HalibutTcpKeepAlivesShouldBeEnabledByDefault()
         {
-            var container = BuildContainer();
+            using var tentacle = BuildTentacle();
+            var container = BuildContainer(tentacle);
 
             var halibutRuntime = container.Resolve<HalibutRuntime>();
 
@@ -31,7 +32,8 @@ namespace Octopus.Tentacle.Tests.Communications
             {
                 Environment.SetEnvironmentVariable(EnvironmentVariables.TentacleTcpKeepAliveEnabled, "False");
 
-                var container = BuildContainer();
+                using var tentacle = BuildTentacle();
+            var container = BuildContainer(tentacle);
 
                 var halibutRuntime = container.Resolve<HalibutRuntime>();
 
@@ -49,7 +51,8 @@ namespace Octopus.Tentacle.Tests.Communications
         {
             Environment.SetEnvironmentVariable(EnvironmentVariables.TentacleTcpKeepAliveEnabled, "");
 
-            var container = BuildContainer();
+            using var tentacle = BuildTentacle();
+            var container = BuildContainer(tentacle);
 
             var halibutRuntime = container.Resolve<HalibutRuntime>();
 
@@ -64,7 +67,8 @@ namespace Octopus.Tentacle.Tests.Communications
             {
                 Environment.SetEnvironmentVariable(EnvironmentVariables.TentacleTcpKeepAliveEnabled, "NOTABOOL");
 
-                var container = BuildContainer();
+                using var tentacle = BuildTentacle();
+            var container = BuildContainer(tentacle);
 
                 var halibutRuntime = container.Resolve<HalibutRuntime>();
 
@@ -76,13 +80,15 @@ namespace Octopus.Tentacle.Tests.Communications
             }
         } 
 
-        static IContainer BuildContainer()
+        static TemporaryTentacleConfiguration BuildTentacle()
+        {
+            return new TentacleConfigurationBuilder().WithNewCertificate().WithTrustedOctopusServers("NOPE").Build();
+        }
+
+        static IContainer BuildContainer(TemporaryTentacleConfiguration tentacle)
         {
             var builder = new ContainerBuilder();
-            var configuration = new StubTentacleConfiguration();
-            configuration.TentacleCertificate = configuration.GenerateNewCertificate();
-            configuration.AddOrUpdateTrustedOctopusServer(new OctopusServerConfiguration("NOPE"));
-            builder.RegisterInstance(configuration).As<ITentacleConfiguration>();
+            builder.RegisterInstance(tentacle.Configuration).As<ITentacleConfiguration>();
             builder.RegisterModule<TentacleCommunicationsModule>();
             var container = builder.Build();
             return container;
