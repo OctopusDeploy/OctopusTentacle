@@ -62,6 +62,7 @@
         "PackWindowsZips",
         "PublishNukeBuild",
         "Restore",
+        "TagRepository",
         "TestIntegration",
         "TestLinux",
         "TestLinuxDockerImage",
@@ -162,6 +163,12 @@
         "AzureKeyVaultUrl": {
           "type": "string"
         },
+        "BUILD_NUMBER": {
+          "type": "string"
+        },
+        "BUILD_VCS_NUMBER": {
+          "type": "string"
+        },
         "DEPENDENCY_TRACK_API_KEY": {
           "type": "string",
           "default": "Secrets must be entered via 'nuke :secrets [profile]'"
@@ -176,6 +183,10 @@
         "DockerPlatform": {
           "type": "string",
           "description": "Specifies the platforms to build the docker images in. Multiple platforms must be comma-separated. Defaults to 'linux/arm64,linux/amd64'"
+        },
+        "GitHub_ReleaseProcess_AccessToken": {
+          "type": "string",
+          "default": "Secrets must be entered via 'nuke :secrets [profile]'"
         },
         "OCTOVERSION_CurrentBranch": {
           "type": "string",
