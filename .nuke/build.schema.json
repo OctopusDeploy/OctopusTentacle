@@ -27,8 +27,10 @@
         "BuildAll",
         "BuildAndLoadLocalDebugKubernetesTentacleContainerImage",
         "BuildAndLoadLocallyKubernetesTentacleContainerImage",
+        "BuildAndLoadLocallyLinuxTentacleContainerImage",
         "BuildAndPushForMicrok8sKubernetesTentacleContainerImage",
         "BuildAndPushKubernetesTentacleContainerImage",
+        "BuildAndPushLinuxTentacleContainerImage",
         "BuildLinux",
         "BuildOsx",
         "BuildSoftwareBillOfMaterials",
@@ -58,7 +60,10 @@
         "PackWindows",
         "PackWindowsInstallers",
         "PackWindowsZips",
+        "PublishNukeBuild",
+        "PublishToArtifactory",
         "Restore",
+        "TagRepository",
         "TestIntegration",
         "TestLinux",
         "TestLinuxDockerImage",
@@ -139,6 +144,16 @@
   "allOf": [
     {
       "properties": {
+        "ARTIFACTORY_UPLOAD_PASSWORD": {
+          "type": "string",
+          "default": "Secrets must be entered via 'nuke :secrets [profile]'"
+        },
+        "ARTIFACTORY_UPLOAD_URL": {
+          "type": "string"
+        },
+        "ARTIFACTORY_UPLOAD_USERNAME": {
+          "type": "string"
+        },
         "AutoDetectBranch": {
           "type": "boolean",
           "description": "Whether to auto-detect the branch name - this is okay for a local build, but should not be used under CI"
@@ -159,6 +174,12 @@
         "AzureKeyVaultUrl": {
           "type": "string"
         },
+        "BUILD_NUMBER": {
+          "type": "string"
+        },
+        "BUILD_VCS_NUMBER": {
+          "type": "string"
+        },
         "DEPENDENCY_TRACK_API_KEY": {
           "type": "string",
           "default": "Secrets must be entered via 'nuke :secrets [profile]'"
@@ -173,6 +194,10 @@
         "DockerPlatform": {
           "type": "string",
           "description": "Specifies the platforms to build the docker images in. Multiple platforms must be comma-separated. Defaults to 'linux/arm64,linux/amd64'"
+        },
+        "GitHub_ReleaseProcess_AccessToken": {
+          "type": "string",
+          "default": "Secrets must be entered via 'nuke :secrets [profile]'"
         },
         "OCTOVERSION_CurrentBranch": {
           "type": "string",
@@ -197,7 +222,7 @@
         },
         "TentacleLinuxDockerImage": {
           "type": "string",
-          "description": "The Linux Tentacle image for TestLinuxDockerImage to test. Defaults to the tag docker-compose.build.yml gives the image for this version"
+          "description": "The Linux Tentacle image for TestLinuxDockerImage to test. If not given, the tests use the TentacleDockerTests_ImageAndTag or TentacleDockerTests_ImageTag environment variable"
         },
         "TestFilter": {
           "type": "string"
