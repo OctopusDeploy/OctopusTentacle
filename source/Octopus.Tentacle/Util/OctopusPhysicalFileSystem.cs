@@ -5,7 +5,7 @@ namespace Octopus.Tentacle.Util
 {
     public class OctopusPhysicalFileSystem : CorePhysicalFileSystem
     {
-        public OctopusPhysicalFileSystem(ISystemLog log) : base(log, KubernetesSupportDetection.IsRunningAsKubernetesAgent)
+        public OctopusPhysicalFileSystem(ISystemLog log) : base(log, false)
         {
         }
     }

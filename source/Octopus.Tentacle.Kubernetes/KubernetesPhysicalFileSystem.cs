@@ -7,7 +7,7 @@ using Octopus.Tentacle.Util;
 
 namespace Octopus.Tentacle.Kubernetes
 {
-    public class KubernetesPhysicalFileSystem : OctopusPhysicalFileSystem
+    public class KubernetesPhysicalFileSystem : CorePhysicalFileSystem
     {
         readonly IKubernetesDirectoryInformationProvider directoryInformationProvider;
         ISystemLog Log { get; }
@@ -18,7 +18,7 @@ namespace Octopus.Tentacle.Kubernetes
         readonly string HomeDir = Environment.GetEnvironmentVariable(EnvironmentVariables.TentacleHome) ?? "/octopus";
 
         public KubernetesPhysicalFileSystem(IKubernetesDirectoryInformationProvider directoryInformationProvider,
-            ISystemLog log) : base(log)
+            ISystemLog log) : base(log, true)
         {
             this.directoryInformationProvider = directoryInformationProvider;
             Log = log;

@@ -44,12 +44,6 @@
 	<PropertyGroup Condition=" $(TargetFramework.StartsWith('net10.0'))">
 		<DefineConstants>$(DefineConstants);HTTP_CLIENT_SUPPORTS_SSL_OPTIONS;REQUIRES_EXPLICIT_LOG_CONFIG;REQUIRES_CODE_PAGE_PROVIDER;USER_INTERACTIVE_DOES_NOT_WORK;DEFAULT_PROXY_IS_NOT_AVAILABLE;HAS_NULLABLE_REF_TYPES</DefineConstants>
 	</PropertyGroup>
-	<ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
-		<PackageReference Include="KubernetesClient.Classic" Version="19.0.2" />
-	</ItemGroup>
-	<ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
-		<PackageReference Include="KubernetesClient" Version="19.0.2" />
-	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
 		<PackageReference Include="Octopus.Client" Version="22.3.2857" />
@@ -114,11 +108,15 @@
 	<ItemGroup>
 		<ProjectReference Include="..\Octopus.Tentacle.Contracts\Octopus.Tentacle.Contracts.csproj" />
 		<ProjectReference Include="..\Octopus.Tentacle.Core\Octopus.Tentacle.Core.csproj" />
+		<ProjectReference Include="..\Octopus.Tentacle.Kubernetes\Octopus.Tentacle.Kubernetes.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 	  <EmbeddedResource Include="Internals\Options\_Readme.txt" />
 	  <EmbeddedResource Include="Startup\PathsToDeleteOnStartup.core.txt" />
 	  <EmbeddedResource Include="Startup\PathsToDeleteOnStartup.netfx.txt" />
 	  <None Remove="Kubernetes\bootstrapRunner.sh" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Folder Include="Kubernetes\" />
 	</ItemGroup>
 </Project>

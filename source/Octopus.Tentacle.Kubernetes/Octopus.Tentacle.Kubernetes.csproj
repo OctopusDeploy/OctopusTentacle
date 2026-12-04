@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net48;net10.0</TargetFrameworks>
+        <Nullable>enable</Nullable>
+        <LangVersion>9</LangVersion>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
+        <DefineConstants>$(DefineConstants);HAS_NULLABLE_REF_TYPES</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
+        <PackageReference Include="KubernetesClient.Classic" Version="19.0.2"/>
+    </ItemGroup>
+    <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
+        <PackageReference Include="KubernetesClient" Version="19.0.2"/>
+    </ItemGroup>
+    <ItemGroup>
+      <ProjectReference Include="..\Octopus.Tentacle.Core\Octopus.Tentacle.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+        <PackageReference Include="Autofac" Version="4.6.2" />
+        <PackageReference Include="Octopus.Time" Version="1.1.968" />
+        <PackageReference Include="TaskScheduler" Version="2.7.2" />
+        <PackageReference Include="Nito.AsyncEx" Version="5.1.2" />
+        <PackageReference Include="NLog" Version="5.0.4" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
+    </ItemGroup>
+</Project>
