@@ -4,7 +4,6 @@ using System;
 /// <summary>
 /// These attributes replicate the ones from System.Diagnostics.CodeAnalysis, and are here so we can still compile against the older frameworks.
 /// </summary>
-
 namespace Octopus.Tentacle
 {
     [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter | AttributeTargets.ReturnValue, AllowMultiple = true)]

@@ -64,7 +64,7 @@ namespace Octopus.Tentacle.Kubernetes.Diagnostics
         {
             //NOTE: this must be called from within a lock on the PersistenceProvider.
             var timeStampString = await persistenceProvider.GetValue(LastEventTimestampKey, cancellationToken);
-            if (!timeStampString.IsNullOrEmpty())
+            if (!string.IsNullOrEmpty(timeStampString))
             {
                 return DateTimeOffset.Parse(timeStampString!);    
             }
