@@ -1,9 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net48;net10.0</TargetFrameworks>
-        <Nullable>enable</Nullable>
+        <RootNamespace>Octopus.Tentacle.Kubernetes</RootNamespace>
+        <AssemblyName>Octopus.Tentacle.Kubernetes</AssemblyName>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+        <OutputPath>bin\</OutputPath>
+        <TargetFrameworks>net48;net10.0;net10.0-windows</TargetFrameworks>
+        <DisableImplicitPackageTargetFallback>true</DisableImplicitPackageTargetFallback>
+        <Optimize Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">True</Optimize>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LangVersion>9</LangVersion>
+        <Nullable>enable</Nullable>
     </PropertyGroup>
 
     <Choose>
