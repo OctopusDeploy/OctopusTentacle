@@ -1,5 +1,4 @@
 using System;
-using System.Net.Security;
 
 namespace Octopus.Tentacle.Configuration.Instances
 {
