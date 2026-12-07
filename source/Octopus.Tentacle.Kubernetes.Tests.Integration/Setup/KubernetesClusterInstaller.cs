@@ -20,7 +20,7 @@ public class KubernetesClusterInstaller : IDisposable
     readonly string kubeCtlPath;
     readonly ILogger logger;
 
-    readonly ClusterVersion latestSupportedClusterVersion = new(1, 33);
+    readonly ClusterVersion latestSupportedClusterVersion = new(1, 36);
 
     public string KubeConfigPath => Path.Combine(tempDir.DirectoryPath, kubeConfigName);
     public string ClusterName => clusterName;
