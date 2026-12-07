@@ -19,17 +19,19 @@ public class KubernetesAgentInstaller : IDisposable
     readonly string kubeCtlExePath;
     readonly TemporaryDirectory temporaryDirectory;
     readonly ILogger logger;
+    readonly bool useNfsStorage;
     readonly string kubeConfigPath;
 
     bool isAgentInstalled;
 
-    public KubernetesAgentInstaller(TemporaryDirectory temporaryDirectory, string helmExePath, string kubeCtlExePath, string kubeConfigPath, ILogger logger)
+    public KubernetesAgentInstaller(TemporaryDirectory temporaryDirectory, string helmExePath, string kubeCtlExePath, string kubeConfigPath, ILogger logger, bool useNfsStorage = false)
     {
         this.temporaryDirectory = temporaryDirectory;
         this.helmExePath = helmExePath;
         this.kubeCtlExePath = kubeCtlExePath;
         this.kubeConfigPath = kubeConfigPath;
         this.logger = logger;
+        this.useNfsStorage = useNfsStorage;
 
         AgentName = Guid.NewGuid().ToString("N");
     }
@@ -40,10 +42,11 @@ public class KubernetesAgentInstaller : IDisposable
 
     public Uri SubscriptionId { get; } = PollingSubscriptionId.Generate();
 
-    public async Task<string> InstallAgent(int listeningPort, string? tentacleImageAndTag, IDictionary<string, string> customValues)
+    public async Task<string> InstallAgent(int listeningPort, string? tentacleImageAndTag, IDictionary<string, string?> customValues)
     {
         var valuesFilePath = await WriteValuesFile(listeningPort);
-        var arguments = BuildAgentInstallArguments(valuesFilePath, tentacleImageAndTag);
+        var nfsValuesFilePath = useNfsStorage ? await WriteNfsValuesFile() : null;
+        var arguments = BuildAgentInstallArguments(valuesFilePath, nfsValuesFilePath, tentacleImageAndTag);
         arguments  = $"{arguments} {ToHelmCommandArgs(customValues)}";
 
         var sw = new Stopwatch();
@@ -81,9 +84,14 @@ public class KubernetesAgentInstaller : IDisposable
         return thumbprint;
     }
 
-    string ToHelmCommandArgs(IDictionary<string, string> customValues)
+
+    string ToHelmCommandArgs(IDictionary<string, string?> customValues)
     {
-        return string.Join(' ', customValues.Select(kv => $"--set {kv.Key}=\"{kv.Value}\""));
+        return string.Join(' ', customValues.Select(kv =>
+        {
+            var value = kv.Value is not null ? $"\"{kv.Value}\"" : "null";
+            return $"--set {kv.Key}={value}";
+        }));
     }
 
     async Task<string> WriteValuesFile(int listeningPort)
@@ -112,8 +120,18 @@ public class KubernetesAgentInstaller : IDisposable
 
         return valuesFilePath;
     }
+    
+    async Task<string> WriteNfsValuesFile()
+    {
+        using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStreamFromPartialName("agent-nfs-values.yaml"));
+        var valuesFile = await reader.ReadToEndAsync();
+        var valuesFilePath = Path.Combine(temporaryDirectory.DirectoryPath, "agent-nfs-values.yaml");
+        await File.WriteAllTextAsync(valuesFilePath, valuesFile, Encoding.UTF8);
 
-    string BuildAgentInstallArguments(string valuesFilePath, string? tentacleImageAndTag)
+        return valuesFilePath;
+    }
+
+    string BuildAgentInstallArguments(string valuesFilePath, string? nfsValuesFilePath, string? tentacleImageAndTag)
     {
         var chartVersion = GetChartVersion();
         var args = new[]
@@ -123,6 +141,7 @@ public class KubernetesAgentInstaller : IDisposable
             "--atomic",
             "--timeout \"2m30s\"",
             $"-f \"{valuesFilePath}\"",
+            nfsValuesFilePath is not null ? $"-f \"{nfsValuesFilePath}\"" : null,
             GetImageAndRepository(tentacleImageAndTag),
             $"--version \"{chartVersion}\"",
             "--create-namespace",
@@ -139,7 +158,7 @@ public class KubernetesAgentInstaller : IDisposable
     {
         var customHelmChartVersion = Environment.GetEnvironmentVariable("KubernetesIntegrationTests_HelmChartVersion");
         
-        return !string.IsNullOrWhiteSpace(customHelmChartVersion) ? customHelmChartVersion : "2.*.*";
+        return !string.IsNullOrWhiteSpace(customHelmChartVersion) ? customHelmChartVersion : "3.*.*";
     }
 
     static string? GetImageAndRepository(string? tentacleImageAndTag)

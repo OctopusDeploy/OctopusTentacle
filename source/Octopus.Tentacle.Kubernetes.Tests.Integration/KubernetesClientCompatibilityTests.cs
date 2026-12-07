@@ -21,9 +21,9 @@ public class KubernetesClientCompatibilityTests
 {
     static readonly object[] TestClusterVersions =
     [
-        new object[] {new ClusterVersion(1, 35)},
-        new object[] {new ClusterVersion(1, 34)},
-        new object[] {new ClusterVersion(1, 33)}
+        new object[] {new ClusterVersion(1, 37)},
+        new object[] {new ClusterVersion(1, 36)},
+        new object[] {new ClusterVersion(1, 35)}
     ];
 
     // The tools are downloaded once for the whole fixture; everything else is per test case and so is
@@ -132,7 +132,7 @@ public class KubernetesClientCompatibilityTests
 
             var listeningPort = halibutRuntime.Listen();
 
-            var agentThumbprint = await agentInstaller.InstallAgent(listeningPort, context.TentacleImageAndTag, new Dictionary<string, string>());
+            var agentThumbprint = await agentInstaller.InstallAgent(listeningPort, context.TentacleImageAndTag, new Dictionary<string, string?>());
 
             //trust the generated cert thumbprint
             halibutRuntime.Trust(agentThumbprint);

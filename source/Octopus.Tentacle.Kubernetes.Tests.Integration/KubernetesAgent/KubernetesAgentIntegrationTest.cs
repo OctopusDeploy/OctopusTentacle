@@ -12,8 +12,8 @@ namespace Octopus.Tentacle.Kubernetes.Tests.Integration.KubernetesAgent;
 public abstract class KubernetesAgentIntegrationTest
 {
     KubernetesAgentInstaller? kubernetesAgentInstaller;
-    KubeCtlTool? kubeCtl;
     TraceLogFileLogger? traceLogFileLogger;
+    KubeCtlTool? kubeCtl;
     CancellationTokenSource? cancellationTokenSource;
     protected ILogger? Logger { get; private set; }
     
@@ -26,7 +26,9 @@ public abstract class KubernetesAgentIntegrationTest
     
     protected KubeCtlTool KubeCtl => kubeCtl ?? throw new InvalidOperationException("Expected kubeCtl to be set");
 
-    protected readonly IDictionary<string, string> CustomHelmValues = new Dictionary<string, string>();
+    protected readonly IDictionary<string, string?> CustomHelmValues = new Dictionary<string, string?>();
+
+    protected virtual bool EnableNfsStorage { get; } = false;
 
     HalibutRuntime? serverHalibutRuntime;
     HalibutRuntime ServerHalibutRuntime => serverHalibutRuntime ?? throw new InvalidOperationException("Expected serverHalibutRuntime to be set");
@@ -41,7 +43,8 @@ public abstract class KubernetesAgentIntegrationTest
             KubernetesTestsGlobalContext.Instance.HelmExePath,
             KubernetesTestsGlobalContext.Instance.KubeCtlExePath,
             KubernetesTestsGlobalContext.Instance.KubeConfigPath,
-            KubernetesTestsGlobalContext.Instance.Logger);
+            KubernetesTestsGlobalContext.Instance.Logger,
+            EnableNfsStorage);
         
         kubeCtl = new KubeCtlTool(
             KubernetesTestsGlobalContext.Instance.TemporaryDirectory,
