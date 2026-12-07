@@ -9,9 +9,8 @@ using Octopus.Tentacle.Kubernetes.Crypto;
 
 namespace Octopus.Tentacle.Kubernetes.Configuration
 {
-    class ConfigMapKeyValueStore : IWritableKeyValueStore, IAggregatableKeyValueStore
+    public class ConfigMapKeyValueStore : IWritableKeyValueStore, IAggregatableKeyValueStore
     {
-
         readonly IKubernetesConfigMapService configMapService;
         readonly IKubernetesMachineKeyEncryptor encryptor;
         static string Name => KubernetesConfig.TentacleConfigMapName;

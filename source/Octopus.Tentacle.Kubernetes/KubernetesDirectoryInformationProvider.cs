@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Octopus.Client.Extensions;
 using Microsoft.Extensions.Caching.Memory;
 using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Util;
@@ -75,8 +74,8 @@ namespace Octopus.Tentacle.Kubernetes
             if (exitCode != 0)
             {
                 log.Warn("Could not reliably get disk space using du. Getting best approximation...");
-                log.Info($"Du stdout returned {stdOut.CommaSeparate()}");
-                log.Info($"Du stderr returned {stdErr.CommaSeparate()}");
+                log.Info($"Du stdout returned {string.Join(", ", stdOut)}");
+                log.Info($"Du stderr returned {string.Join(", ", stdErr)}");
             }
 
             var lineWithDirectory = stdOut.LastOrDefault(outputLine => outputLine.Contains(directoryPath));

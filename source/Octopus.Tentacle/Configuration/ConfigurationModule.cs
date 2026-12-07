@@ -102,9 +102,7 @@ namespace Octopus.Tentacle.Configuration
             builder.RegisterType<ConfigurationEncryptionUpgrade>().As<IConfigurationEncryptionUpgrade>().SingleInstance();
 
             //Even though these are Kubernetes types, we need to include them in this module as they are used lazily in the base types
-            builder.RegisterType<ConfigMapKeyValueStore>().SingleInstance();
-            builder.RegisterType<KubernetesMachineEncryptionKeyProvider>().As<IKubernetesMachineEncryptionKeyProvider>().SingleInstance();
-            builder.RegisterType<KubernetesMachineKeyEncryptor>().As<IKubernetesMachineKeyEncryptor>().SingleInstance();
+            builder.RegisterModule<KubernetesConfigurationModule>();
             
             RegisterWatchdog(builder);
         }

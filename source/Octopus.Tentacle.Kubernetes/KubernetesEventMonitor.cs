@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using k8s.Models;
 using Octopus.Tentacle.Core.Diagnostics;
-using Octopus.Tentacle.Diagnostics;
 using Octopus.Tentacle.Kubernetes.Diagnostics;
 
 namespace Octopus.Tentacle.Kubernetes

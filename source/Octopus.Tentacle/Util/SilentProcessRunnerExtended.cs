@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,39 +6,6 @@ using Octopus.Tentacle.Startup;
 
 namespace Octopus.Tentacle.Util
 {
-    public interface ISilentProcessRunner
-    {
-        Task<int> ExecuteCommandAsync(
-            string executable,
-            string arguments,
-            string workingDirectory,
-            Action<string> info,
-            Action<string> error,
-            CancellationToken cancel = default);
-
-        Task<int> ExecuteCommandAsync(
-            string executable,
-            string arguments,
-            string workingDirectory,
-            Action<string> debug,
-            Action<string> info,
-            Action<string> error,
-            CancellationToken cancel = default);
-    }
-
-    public class SilentProcessRunnerWrapper : ISilentProcessRunner
-    {
-        public Task<int> ExecuteCommandAsync(string executable, string arguments, string workingDirectory, Action<string> info, Action<string> error, CancellationToken cancel = default)
-        {
-            return SilentProcessRunnerExtended.ExecuteCommandAsync(executable, arguments, workingDirectory, info, error, cancel);
-        }
-
-        public Task<int> ExecuteCommandAsync(string executable, string arguments, string workingDirectory, Action<string> debug, Action<string> info, Action<string> error, CancellationToken cancel = default)
-        {
-            return SilentProcessRunner.ExecuteCommandAsync(executable, arguments, workingDirectory, debug, info, error, cancel: cancel);
-        }
-    }
-
     public static class SilentProcessRunnerExtended
     {
         public static async Task<CmdResult> ExecuteCommandAsync(this CommandLineInvocation invocation)
