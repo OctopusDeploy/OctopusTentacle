@@ -20,7 +20,7 @@ public class KubernetesClusterInstaller : IDisposable
     readonly string kubeCtlPath;
     readonly ILogger logger;
 
-    readonly ClusterVersion latestSupportedClusterVersion = new(1, 33);
+    readonly ClusterVersion latestSupportedClusterVersion = new(1, 36);
 
     public string KubeConfigPath => Path.Combine(tempDir.DirectoryPath, kubeConfigName);
     public string ClusterName => clusterName;
@@ -125,24 +125,15 @@ public class KubernetesClusterInstaller : IDisposable
     async Task InstallNfsCsiDriver()
     {
         await Task.CompletedTask;
-        //we need to perform a repo update in helm first
-        // var exitCode = SilentProcessRunner.ExecuteCommand(
-        //     helmPath,
-        //     "repo update",
-        //     tempDir.DirectoryPath,
-        //     logger.Debug,
-        //     logger.Information,
-        //     logger.Error,
-        //     CancellationToken.None);
 
         var installArgs = BuildNfsCsiDriverInstallArguments();
-        
+
         var sb = new StringBuilder();
         var sprLogger = new LoggerConfiguration()
             .WriteTo.Logger(logger)
             .WriteTo.StringBuilder(sb)
             .CreateLogger();
-        
+
         var exitCode = await SilentProcessRunner.ExecuteCommandAsync(
             helmExePath,
             installArgs,

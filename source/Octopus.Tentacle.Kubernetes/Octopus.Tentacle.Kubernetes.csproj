@@ -36,10 +36,10 @@
     </PropertyGroup>
 
     <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
-        <PackageReference Include="KubernetesClient.Classic" Version="19.0.2"/>
+        <PackageReference Include="KubernetesClient.Classic" Version="21.0.41"/>
     </ItemGroup>
     <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
-        <PackageReference Include="KubernetesClient" Version="19.0.2"/>
+        <PackageReference Include="KubernetesClient" Version="21.0.41"/>
     </ItemGroup>
     <ItemGroup>
       <ProjectReference Include="..\Octopus.Tentacle.Core\Octopus.Tentacle.Core.csproj" />
