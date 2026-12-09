@@ -21,12 +21,20 @@ module.exports = {
 
   // Full list of built-in presets: https://docs.renovatebot.com/presets-default/
   extends: [
-    'config:base',
+    'config:recommended',
     'group:monorepos',
     'group:recommended',
     ':rebaseStalePrs',
     ':automergeRequireAllStatusChecks',
+    // Renovate guesses whether to use semantic commit messages from the most recent commits, so it can flip between
+    // styles. Tentacle doesn't use semantic commits.
+    // https://docs.renovatebot.com/semantic-commits/
+    ':semanticCommitsDisabled',
   ],
+
+  // Give new releases time for problems to surface before we pick them up.
+  // https://docs.renovatebot.com/configuration-options/#minimumreleaseage
+  minimumReleaseAge: '2 days',
 
   // Renovate will create a new issue in the repository.
   // This issue has a "dashboard" where you can get an overview of the status of all updates.
