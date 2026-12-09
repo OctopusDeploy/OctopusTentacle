@@ -63,29 +63,130 @@ module.exports = {
       matchPackageNames: ['NuGet.Packaging'],
       enabled: false,
     },
-    // Keep the rest of the packages in alphabetical order (of package name). However, non-greenMeansGo packages should be placed before greenMeansGo packages 
+    // Keep the rest of the packages in alphabetical order (of package name). However, non-greenMeansGo packages should be placed before greenMeansGo packages
+    // Packages with an `automerge` label are safe to merge on a green build.
     // Non-greenMeansGo packages
     {
       matchPackageNames: ['Autofac'],
       prBodyNotes: [
         'Autofac is very important to Tentacle. We need to be careful upgrading this package.',
         'Review release notes to ensure there are no breaking changes.',
+        'Octopus Server already uses Autofac 9.',
+      ],
+    },
+    {
+      matchPackageNames: ['FluentValidation'],
+      // FluentValidation 12 only targets net8.0, and Octopus.Manager.Tentacle still builds for net48.
+      allowedVersions: '<12',
+      prBodyNotes: [
+        'Only used by Tentacle Manager. Review release notes for breaking changes to the validators it uses.',
+      ],
+    },
+    {
+      groupName: 'MaterialDesignInXaml',
+      matchPackageNames: ['MaterialDesignColors', 'MaterialDesignThemes'],
+      prBodyNotes: [
+        'Used by the Tentacle Manager WPF UI, which has no automated UI tests.',
+        'Open Tentacle Manager and check its screens look and behave as before.',
+      ],
+    },
+    {
+      matchPackageNames: ['NLog'],
+      prBodyNotes: [
+        'NLog is Tentacle\'s production logger. Review release notes for changes to configuration, layouts and targets.',
+      ],
+    },
+    {
+      // The NUnit adapter has to support the NUnit version we use, so update them together.
+      groupName: 'NUnit',
+      matchPackageNames: ['NUnit', 'NUnit3TestAdapter'],
+      prBodyNotes: [
+        'Used by every test project. Review release notes for breaking changes.',
+        'Check that the number of tests run in the build has not dropped. An adapter problem can make tests silently go undiscovered.',
+      ],
+    },
+    {
+      matchPackageNames: ['Octopus.Client'],
+      prBodyNotes: [
+        'Tentacle uses Octopus.Client at run time to register with Octopus Server.',
+        'Check that the registration tests pass and that Tentacle can still register with older versions of Octopus Server.',
       ],
     },
     // greenMeansGo packages
+    {
+      matchPackageNames: ['Assent'],
+      prBodyNotes: [
+        ...preCannedPrNotes.greenMeansGo,
+        'Used for approval tests.',
+      ],
+      addLabels: ['automerge'],
+    },
+    {
+      // Assent dropped .NET Framework in v2 (https://github.com/droyad/Assent/pull/36), and Octopus.Tentacle.Tests
+      // still builds for net48.
+      matchPackageNames: ['Assent'],
+      matchFileNames: ['source/Octopus.Tentacle.Tests/**'],
+      allowedVersions: '<2',
+    },
+    {
+      groupName: 'dotnet supporting packages',
+      // Microsoft ships these packages alongside the .NET runtime, but they are not part of the BCL itself.
+      // They stay compatible with older runtimes (including net48), so we keep them up to date.
+      matchPackageNames: ['Microsoft.Extensions.*', 'System.*'],
+      prBodyNotes: [
+        ...preCannedPrNotes.greenMeansGo,
+        'These packages ship alongside the .NET runtime and are updated with it, but they remain compatible with older runtimes.',
+        'It is normal, for example, to see version 11 of these packages in a .NET 10 build.',
+      ],
+    },
     {
       matchPackageNames: ['Nsubstitute'],
       prBodyNotes: [
         ...preCannedPrNotes.greenMeansGo,
         'Used extensively throughout tests.',
       ],
+      addLabels: ['automerge'],
+    },
+    {
+      matchPackageNames: ['Octopus.1Password.Sdk', 'octopus.octoversion.tool'],
+      prBodyNotes: [
+        ...preCannedPrNotes.greenMeansGo,
+        'Only used by the build. Any breaking changes are likely to be surfaced in the build chain.',
+      ],
+      addLabels: ['automerge'],
+    },
+    {
+      matchPackageNames: ['Octopus.TestPortForwarder'],
+      prBodyNotes: [
+        ...preCannedPrNotes.greenMeansGo,
+        'Only used by integration tests.',
+      ],
+      addLabels: ['automerge'],
     },
     {
       matchPackageNames: ['Polly'],
       prBodyNotes: [
         ...preCannedPrNotes.greenMeansGo,
         'Used extensively in the codebase. Any breaking changes are likely to be surfaced in the test suite.',
+        'Octopus Server already uses Polly 8.',
       ],
+    },
+    {
+      groupName: 'Serilog',
+      matchPackageNames: ['/^Serilog/'],
+      prBodyNotes: [
+        ...preCannedPrNotes.greenMeansGo,
+        'Only used by tests and the build. Tentacle uses NLog in production.',
+      ],
+      addLabels: ['automerge'],
+    },
+    {
+      matchPackageNames: ['Microsoft.NET.Test.Sdk', 'TeamCity.VSTest.TestAdapter'],
+      prBodyNotes: [
+        ...preCannedPrNotes.greenMeansGo,
+        'Only used by tests.',
+      ],
+      addLabels: ['automerge'],
     },
   ],
 }
