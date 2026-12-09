@@ -115,18 +115,14 @@ module.exports = {
     // greenMeansGo packages
     {
       matchPackageNames: ['Assent'],
+      // Assent dropped .NET Framework in v2 (https://github.com/droyad/Assent/pull/36), and Octopus.Tentacle.Tests
+      // still builds for net48. Keep every project on the same version until net48 goes.
+      allowedVersions: '<2',
       prBodyNotes: [
         ...preCannedPrNotes.greenMeansGo,
         'Used for approval tests.',
       ],
       addLabels: ['automerge'],
-    },
-    {
-      // Assent dropped .NET Framework in v2 (https://github.com/droyad/Assent/pull/36), and Octopus.Tentacle.Tests
-      // still builds for net48.
-      matchPackageNames: ['Assent'],
-      matchFileNames: ['source/Octopus.Tentacle.Tests/**'],
-      allowedVersions: '<2',
     },
     {
       groupName: 'dotnet supporting packages',
