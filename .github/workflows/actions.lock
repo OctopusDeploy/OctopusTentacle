@@ -6,10 +6,10 @@ workflows:
     '.github/workflows/approve-renovate-pull-request.yml': []
     '.github/workflows/update-dependencies.yml':
         - 'actions/checkout@v7.0.1'
-        - 'renovatebot/github-action@v46.1.15'
+        - 'renovatebot/github-action@v48.0.2'
     '.github/workflows/update-k8s-agent-dependencies.yml':
         - 'actions/checkout@v7.0.1'
-        - 'renovatebot/github-action@v46.1.15'
+        - 'renovatebot/github-action@v48.0.2'
     '.github/workflows/windows-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-dotnet@v6.1.0'
@@ -24,8 +24,8 @@ dependencies:
         commit: 'sha1-0f4a354dd5547a28c70b7853dbd95d5b67886e73'
         owner_id: 44036562
         repo_id: 192625306
-    'renovatebot/github-action@v46.1.15':
-        ref: 'v46.1.15'
-        commit: 'sha1-8217b3fc286df088d7c27f3255fe8414463bc0fd'
+    'renovatebot/github-action@v48.0.2':
+        ref: 'v48.0.2'
+        commit: 'sha1-0f8f1d776438c9c3eac685549bef128e74fc332d'
         owner_id: 38656520
         repo_id: 252754603
