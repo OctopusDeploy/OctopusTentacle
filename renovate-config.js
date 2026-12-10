@@ -17,7 +17,7 @@ module.exports = {
   requireConfig: 'optional',
   onboarding: false,
   ignoreDeps: excludeList,
-  enabledManagers: ['nuget'],
+  enabledManagers: ['nuget', 'github-actions'],
 
   // Full list of built-in presets: https://docs.renovatebot.com/presets-default/
   extends: [
@@ -39,8 +39,10 @@ module.exports = {
   // Renovate will create a new issue in the repository.
   // This issue has a "dashboard" where you can get an overview of the status of all updates.
   // https://docs.renovatebot.com/key-concepts/dashboard/
-  dependencyDashboard: true,
-  dependencyDashboardTitle: 'Tentacle Dependency Dashboard',
+  dependencyDashboard: {
+    enabled: true,
+    title: 'Tentacle Dependency Dashboard',
+  },
 
   platform: 'github',
   repositories: ['OctopusDeploy/OctopusTentacle'],
@@ -61,6 +63,23 @@ module.exports = {
       // These packages use a custom fork of NuGet which we still rely on.
       groupName: 'NuGet Libraries',
       matchPackageNames: ['NuGet.Packaging'],
+      enabled: false,
+    },
+    // GitHub Actions
+    {
+      // Renovate also regenerates .github/workflows/actions.lock for workflows the lockfile tracks.
+      // https://docs.renovatebot.com/modules/manager/github-actions/
+      matchManagers: ['github-actions'],
+      prBodyNotes: [
+        'This updates a GitHub Actions workflow. The required build checks run in TeamCity, not GitHub Actions, so a green build does not test this change.',
+        'Run the updated workflow, or check its next scheduled run, before merging.',
+        'If the workflow is listed in `.github/workflows/actions.lock`, check the lockfile changed with it.',
+      ],
+    },
+    {
+      // The vulnerability scanner stays on @main, so fixes to the scan reach every repository straight away.
+      matchManagers: ['github-actions'],
+      matchPackageNames: ['OctopusDeploy/GitRepositoryVulnerabilityScanner-Actions', 'OctopusDeploy/GitRepositoryVulnerabilityScanner-Actions/**'],
       enabled: false,
     },
     // Keep the rest of the packages in alphabetical order (of package name). However, non-greenMeansGo packages should be placed before greenMeansGo packages
