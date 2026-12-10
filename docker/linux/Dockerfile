@@ -1,6 +1,13 @@
 FROM ubuntu:24.04
 ENV ASPNETCORE_URLS=http://+:80 DOTNET_RUNNING_IN_CONTAINER=true
 
+# Apply Ubuntu security updates published since Canonical last refreshed the ubuntu:24.04 tag.
+# Packages installed below are already the latest, but the ones shipped in the base image are not.
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
 # .NET runtime dependencies.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
