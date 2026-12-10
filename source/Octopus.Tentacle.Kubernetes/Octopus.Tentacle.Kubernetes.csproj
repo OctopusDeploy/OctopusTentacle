@@ -37,6 +37,8 @@
 
     <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
         <PackageReference Include="KubernetesClient.Classic" Version="21.0.41"/>
+        <!-- KubernetesClient.Classic 21.0.41 depends on System.Text.Json 10.0.14 (GHSA-jhxf-6qff-p2jg). Remove once the client depends on a patched version. -->
+        <PackageReference Include="System.Text.Json" Version="10.0.16"/>
     </ItemGroup>
     <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
         <PackageReference Include="KubernetesClient" Version="21.0.41"/>
