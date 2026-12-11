@@ -53,7 +53,7 @@
 	</ItemGroup>
     
     <ItemGroup Condition="'$(TargetFramework)'=='net10.0'">
-        <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
+        <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
     </ItemGroup>
 
 </Project>
