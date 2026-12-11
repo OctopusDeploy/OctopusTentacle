@@ -55,7 +55,7 @@
 		<PackageReference Include="TaskScheduler" Version="2.7.2" />
 		<PackageReference Include="Nito.AsyncEx" Version="5.1.2" />
 		<PackageReference Include="NLog" Version="5.0.4" />
-		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
 	</ItemGroup>
 	<ItemGroup Condition="!$(TargetFramework.StartsWith('net10.0'))">
 		<PackageReference Include="System.Net.Primitives" Version="4.3.1" />
@@ -90,15 +90,15 @@
 	</ItemGroup>
 	<ItemGroup Condition=" $(TargetFramework.StartsWith('net10.0')) ">
 		<PackageReference Include="System.ServiceModel.Primitives" Version="10.1.0" />
-		<PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
+		<PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.1" />
 	</ItemGroup>
 	<ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETCoreApp' ">
 		<PackageReference Include="System.IO.FileSystem.AccessControl" Version="5.0.0" />
-		<PackageReference Include="System.Diagnostics.EventLog" Version="8.0.0" />
-		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+		<PackageReference Include="System.Diagnostics.EventLog" Version="11.0.1" />
+		<PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
 	</ItemGroup>
 	<ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
-		<PackageReference Include="System.Runtime" Version="4.3.0" />
+		<PackageReference Include="System.Runtime" Version="4.3.1" />
 		<Reference Include="System.Security" />
 		<Reference Include="System.DirectoryServices" />
 		<Reference Include="System.IdentityModel" />
