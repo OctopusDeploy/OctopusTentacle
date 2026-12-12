@@ -7,28 +7,25 @@ using System.Xml;
 using System.Xml.Serialization;
 using FluentAssertions;
 using Newtonsoft.Json;
-using NSubstitute;
 using NUnit.Framework;
 using Octopus.Tentacle.Configuration;
-using Octopus.Tentacle.Core.Diagnostics;
 using Octopus.Tentacle.Tests.Support;
-using Octopus.Tentacle.Util;
 using Formatting = System.Xml.Formatting;
 
 namespace Octopus.Tentacle.Tests.Configuration
 {
-    class XmlFileKeyValueStoreBackwardsCompatTests
+    public class XmlFileKeyValueStoreBackwardsCompatTests : UnitTest
     {
         [Test]
         public void ReadsBooleanValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set("group1.setting1", true);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get("group1.setting1", false).Should().BeTrue();
         }
@@ -36,13 +33,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsIntValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set("group1.setting2", 123);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get("group1.setting2", 1).Should().Be(123);
         }
@@ -50,13 +47,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsStringValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set<string>("group2.setting3", "a string");
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get("group2.setting3", "").Should().Be("a string");
         }
@@ -64,13 +61,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsNestedObjectValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set("group3.setting4", XmlFileKeyValueStoreTests.ConfigurationObject());
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             var nestedObject = store.Get<MyObject>("group3.setting4");
             nestedObject.IntField.Should().Be(10);
@@ -85,13 +82,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsNullStringValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set<string>("group4.setting5", null);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get<string>("group4.setting5").Should().Be(null);
         }
@@ -99,13 +96,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsNullObjectValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set<MyObject>("group4.setting6", null);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get<MyObject>("group4.setting6").Should().Be(null);
         }
@@ -113,13 +110,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsEncryptedBooleanValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set("group5.setting1", true, ProtectionLevel.MachineKey);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get("group5.setting1", false, ProtectionLevel.MachineKey).Should().BeTrue();
         }
@@ -127,13 +124,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsEncryptedIntValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set("group5.setting2", 123, ProtectionLevel.MachineKey);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get("group5.setting2", 1, ProtectionLevel.MachineKey).Should().Be(123);
         }
@@ -141,13 +138,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsEncryptedStringValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set<string>("group5.setting3", "a string", ProtectionLevel.MachineKey);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get("group5.setting3", "", ProtectionLevel.MachineKey).Should().Be("a string");
         }
@@ -155,13 +152,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsEncryptedNestedObjectValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set("group5.setting4", XmlFileKeyValueStoreTests.ConfigurationObject(), ProtectionLevel.MachineKey);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             var nestedObject = store.Get<MyObject>("group5.setting4", null, ProtectionLevel.MachineKey);
             nestedObject.IntField.Should().Be(10);
@@ -176,13 +173,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsEncryptedNullStringValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set<string>("group5.setting5", null, ProtectionLevel.MachineKey);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get<string>("group5.setting5", null, ProtectionLevel.MachineKey).Should().Be(null);
         }
@@ -190,13 +187,13 @@ namespace Octopus.Tentacle.Tests.Configuration
         [Test]
         public void ReadsEncryptedNullObjectValue()
         {
-            using var directory = new TemporaryDirectory(new OctopusPhysicalFileSystem(Substitute.For<ISystemLog>()));
-            var configurationFile = XmlFileKeyValueStoreTests.NewConfigurationFile(directory);
+            using var directory = this.TemporaryDirectory();
+            var configurationFile = XmlConfigurationFile.Create(directory);
             var oldStore = new OldXmlKeyValueStore(configurationFile);
             oldStore.Set<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey);
             oldStore.Save();
 
-            var store = XmlFileKeyValueStoreTests.OpenStore(configurationFile);
+            var store = XmlConfigurationFile.Open(this.OctopusFileSystemFileSystem(), configurationFile);
 
             store.Get<MyObject>("group5.setting6", null, ProtectionLevel.MachineKey).Should().Be(null);
         }
