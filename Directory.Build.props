@@ -7,23 +7,18 @@
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!--
-      Audit transitive packages too, not just direct ones (the .NET 8 SDK defaults to 'direct'). With
-      TreatWarningsAsErrors, a newly disclosed CVE anywhere in the graph fails restore.
+      NuGet package auditing raises warnings for known vulnerabilities, which TreatWarningsAsErrors turns into
+      restore failures. Turn it off, as Octopus Server does: the daily vulnerability scan
+      (.github/workflows/vulnerability-scan-tentacle.yml) reports vulnerable packages, so a newly disclosed advisory
+      doesn't stop every build and release the moment it's published.
+      https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages
     -->
-    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAudit>false</NuGetAudit>
     <!--
-      NU1900 means the vulnerability data couldn't be fetched (e.g. nuget.org or feedz.io unreachable). Keep that a
-      warning so a feed outage doesn't fail restore when the packages themselves are already cached.
+      Some IDEs (e.g. Rider) audit packages even with NuGetAudit off. Keep their vulnerability warnings as warnings
+      so local builds still flag them without failing. NU1900: vulnerability data couldn't be fetched.
+      NU1901-NU1904: low, moderate, high and critical severity vulnerabilities.
     -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
-  <!--
-  In the unlikely event that an affected package has no fixed version, you can temporarily ignore the CVE like so.
-  We should only ever do this where there is a Linear issue tracking this, as there is no notification otherwise.
-  <ItemGroup>
-    <!- GHSA-xxxx-xxxx-xxxx: <package> <version>, no patched release yet (as of 2026-09-25).
-        Tracked in LEV-NNNN. Remove once a fix ships and we've upgraded. ->
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-xxxx-xxxx-xxxx" />
-  </ItemGroup>
-  -->
 </Project>
