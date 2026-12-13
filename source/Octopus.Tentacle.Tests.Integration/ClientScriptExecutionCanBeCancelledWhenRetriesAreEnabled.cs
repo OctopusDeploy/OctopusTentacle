@@ -639,8 +639,10 @@ namespace Octopus.Tentacle.Tests.Integration
                 cancelExecutionCancellationTokenSource.Token);
 
             Logger.Information("Waiting for the RPC Call to start");
+            // This budget covers connecting, running the script and polling its status before the RPC of interest starts.
+            // On a busy agent that can take more than 30 seconds, so allow up to 60 seconds.
             await Wait.For(() => rpcCallHasStarted.Value,
-                TimeSpan.FromSeconds(30),
+                TimeSpan.FromSeconds(60),
                 () => throw new Exception("RPC call did not start"),
                 CancellationToken);
             Logger.Information("RPC Call has start");
