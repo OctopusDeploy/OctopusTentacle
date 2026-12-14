@@ -38,7 +38,7 @@
     <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
         <PackageReference Include="KubernetesClient.Classic" Version="21.0.41"/>
         <!-- KubernetesClient.Classic 21.0.41 depends on System.Text.Json 10.0.14 (GHSA-jhxf-6qff-p2jg). Remove once the client depends on a patched version. -->
-        <PackageReference Include="System.Text.Json" Version="10.0.16"/>
+        <PackageReference Include="System.Text.Json" Version="11.0.1"/>
     </ItemGroup>
     <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
         <PackageReference Include="KubernetesClient" Version="21.0.41"/>
@@ -54,6 +54,6 @@
         <PackageReference Include="TaskScheduler" Version="2.7.2" />
         <PackageReference Include="Nito.AsyncEx" Version="5.1.2" />
         <PackageReference Include="NLog" Version="5.0.4" />
-        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
     </ItemGroup>
 </Project>
