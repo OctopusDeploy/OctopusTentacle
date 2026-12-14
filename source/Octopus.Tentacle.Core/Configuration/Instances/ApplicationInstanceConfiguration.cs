@@ -6,8 +6,8 @@ namespace Octopus.Tentacle.Configuration.Instances
         public ApplicationInstanceConfiguration(
             string? instanceName,
             string? configurationPath,
-            IKeyValueStore? configuration,
-            IWritableKeyValueStore? writableConfiguration,
+            IKeyValueStore configuration,
+            IWritableKeyValueStore writableConfiguration,
             string? keyFilePath)
         {
             KeyFilePath = keyFilePath;
@@ -23,8 +23,8 @@ namespace Octopus.Tentacle.Configuration.Instances
         // The Linux configuration encryption key, or null when the instance has none.
         public string? KeyFilePath { get; }
 
-        public IKeyValueStore? Configuration { get; }
+        public IKeyValueStore Configuration { get; }
 
-        public IWritableKeyValueStore? WritableConfiguration { get; }
+        public IWritableKeyValueStore WritableConfiguration { get; }
     }
 }

@@ -55,6 +55,7 @@ namespace Octopus.Tentacle
             builder.RegisterModule(new MaintenanceModule());
             builder.RegisterModule(new KubernetesModule());
             builder.RegisterModule(new ScriptsModule());
+            builder.RegisterModule(new CommandModule());
 
             builder.RegisterCommand<CreateInstanceCommand>("create-instance", "Registers a new instance of the Tentacle service");
             builder.RegisterCommand<DeleteInstanceCommand>("delete-instance", "Deletes an instance of the Tentacle service");

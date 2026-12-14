@@ -124,10 +124,7 @@ namespace Octopus.Tentacle.Startup
                     WriteDiagnosticsInfoToLogFile(startupRequest);
                 }
 
-                // Now register extensions and their modules into the container
-                RegisterAdditionalModules(container);
-
-                // This means we should have the full gamut of all available commands, let's try resolve that now
+                // Resolve the command named on the command line, falling back to help
                 commandLineArguments = TryResolveCommand(
                     container.Resolve<ICommandLocator>(),
                     commandLineArguments,
@@ -602,15 +599,6 @@ namespace Octopus.Tentacle.Startup
         }
 
         public abstract IContainer BuildContainer(StartUpInstanceRequest startUpInstanceRequest);
-
-        protected virtual void RegisterAdditionalModules(IContainer builtContainer)
-        {
-            var builder = new ContainerBuilder();
-            builder.RegisterModule(new CommandModule());
-#pragma warning disable 618
-            builder.Update(builtContainer);
-#pragma warning restore 618
-        }
 
         static string ParseCommandName(string[] args)
         {
