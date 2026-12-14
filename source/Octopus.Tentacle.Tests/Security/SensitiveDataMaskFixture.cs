@@ -26,7 +26,7 @@ namespace Octopus.Tentacle.Tests.Security
                 raw,
                 r => result = r
             );
-            Assert.AreEqual(expected, result);
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]
@@ -41,7 +41,7 @@ namespace Octopus.Tentacle.Tests.Security
             string result = null;
             sdm.ApplyTo(trie, raw, sanitized => result = sanitized);
 
-            Assert.AreEqual(expected, result);
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]
@@ -55,7 +55,7 @@ namespace Octopus.Tentacle.Tests.Security
             string result = null;
             sdm.ApplyTo(trie, raw, sanitized => result = sanitized);
 
-            Assert.AreSame(raw, result);
+            Assert.That(result, Is.SameAs(raw));
         }
 
         [Test]
@@ -70,7 +70,7 @@ namespace Octopus.Tentacle.Tests.Security
             string result = null;
             sdm.ApplyTo(trie, raw, sanitized => result = sanitized);
 
-            Assert.AreEqual(expected, result);
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]
@@ -81,7 +81,7 @@ namespace Octopus.Tentacle.Tests.Security
             string result = null;
             sdm.ApplyTo(trie, "I love bacon and eggs!", sanitized => result = sanitized);
 
-            Assert.AreEqual("I love ******** and ********!", result);
+            Assert.That(result, Is.EqualTo("I love ******** and ********!"));
         }
 
         [Test]
@@ -92,7 +92,7 @@ namespace Octopus.Tentacle.Tests.Security
             string result = null;
             sdm.ApplyTo(trie, "eenie meenie minie mo", sanitized => result = sanitized);
 
-            Assert.AreEqual("eenie ******** mo", result);
+            Assert.That(result, Is.EqualTo("eenie ******** mo"));
         }
 
         [Test]
@@ -107,7 +107,7 @@ namespace Octopus.Tentacle.Tests.Security
             string result = null;
             sdm.ApplyTo(trie, raw, sanitized => result = sanitized);
 
-            Assert.AreSame(raw, result);
+            Assert.That(result, Is.SameAs(raw));
         }
 
         [Test]

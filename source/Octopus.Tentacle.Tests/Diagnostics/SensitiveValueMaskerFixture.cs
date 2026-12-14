@@ -19,7 +19,7 @@ namespace Octopus.Tentacle.Tests.Diagnostics
             string? result = null;
             masker.SafeSanitize(raw, sanitized => result = sanitized);
 
-            Assert.AreEqual(expected, result);
+            Assert.That(result, Is.EqualTo(expected));
         }
 
         [Test]
@@ -37,7 +37,7 @@ namespace Octopus.Tentacle.Tests.Diagnostics
             masker.WithSensitiveValue(anotherSensitive);
             masker.SafeSanitize(raw, sanitized => result = sanitized);
 
-            Assert.AreEqual(expected, result);
+            Assert.That(result, Is.EqualTo(expected));
         }
     }
 }

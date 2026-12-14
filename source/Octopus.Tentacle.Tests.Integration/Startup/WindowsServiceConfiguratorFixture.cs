@@ -56,8 +56,8 @@ namespace Octopus.Tentacle.Tests.Integration.Startup
 
                 using (var installedService = GetInstalledService(serviceName))
                 {
-                    Assert.NotNull(installedService, "Service is installed");
-                    Assert.AreEqual(ServiceControllerStatus.Running, installedService.Status);
+                    Assert.That(installedService, Is.Not.Null, "Service is installed");
+                    Assert.That(installedService.Status, Is.EqualTo(ServiceControllerStatus.Running));
                 }
                 localAdminRightsChecker.Received(1).AssertIsRunningElevated();
             }

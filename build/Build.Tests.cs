@@ -63,7 +63,7 @@ partial class Build
 
             try
             {
-                DotNetTasks.DotNetTest(settings =>
+                DotNetTestFailingOnHang(settings =>
                 {
                     settings = settings
                         .SetProjectFile(testAssembly)
@@ -79,6 +79,10 @@ partial class Build
                         ? settings
                         : settings.SetProcessEnvironmentVariable("TentacleDockerTests_ImageAndTag", TentacleLinuxDockerImage);
                 });
+            }
+            catch (TestRunAbortedException)
+            {
+                throw;
             }
             catch (Exception e)
             {
@@ -370,11 +374,15 @@ partial class Build
             // when the test runner is being asked to build things, not when they're already built.
             // Framework is still relevant because it tells dotnet which flavour of test runner to launch.
             testAssembliesPath.ForEach(projectPath =>
-                DotNetTasks.DotNetTest(settings => settings
+                DotNetTestFailingOnHang(settings => settings
                     .SetProjectFile(projectPath)
                     .SetFramework(testFramework)
                     .SetLoggers("console;verbosity=normal", "teamcity"))
             );
+        }
+        catch (TestRunAbortedException)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -402,16 +410,55 @@ partial class Build
             // when the test runner is being asked to build things, not when they're already built.
             // Framework is still relevant because it tells dotnet which flavour of test runner to launch.
             testAssembliesPath.ForEach(projectPath =>
-                DotNetTasks.DotNetTest(settings => settings
+                DotNetTestFailingOnHang(settings => settings
                     .SetProjectFile(projectPath)
                     .SetFramework(testFramework)
                     .SetFilter(filter)
                     .SetLoggers("console;verbosity=normal", "teamcity"))
             );
         }
+        catch (TestRunAbortedException)
+        {
+            throw;
+        }
         catch (Exception e)
         {
             Log.Warning("{Message}: {Exception}", e.Message, e.ToString());
+        }
+    }
+
+    /// <summary>
+    /// Runs dotnet test with vstest's hang detection, which kills the test host when a single test runs for longer
+    /// than <see cref="TestHangTimeout"/>. NUnit's CancelAfter only cancels the test's cancellation token, so this
+    /// is what stops a test that ignores it.
+    /// </summary>
+    /// <remarks>
+    /// When vstest kills the test host, the TeamCity logger reports neither the hung test nor the tests after it,
+    /// so TeamCity's test reporting can't fail the build. Throw a <see cref="TestRunAbortedException"/> instead,
+    /// which the test targets let through. Other failures still throw a ProcessException, as before.
+    /// </remarks>
+    void DotNetTestFailingOnHang(Configure<DotNetTestSettings> configure)
+    {
+        DotNetTasks.DotNetTest(settings => configure(settings)
+            .SetBlameHang(true)
+            .SetBlameHangTimeout(TestHangTimeout)
+            .SetProcessExitHandler(process =>
+            {
+                if (process.ExitCode != 0 && process.Output.Any(o => o.Text.Contains("Test Run Aborted.")))
+                {
+                    throw new TestRunAbortedException(
+                        $"The test run was aborted, probably because a test ran for longer than {TestHangTimeout}. " +
+                        "The log names the test that was running when vstest killed the test host.");
+                }
+
+                process.AssertZeroExitCode();
+            }));
+    }
+
+    class TestRunAbortedException : Exception
+    {
+        public TestRunAbortedException(string message) : base(message)
+        {
         }
     }
 }

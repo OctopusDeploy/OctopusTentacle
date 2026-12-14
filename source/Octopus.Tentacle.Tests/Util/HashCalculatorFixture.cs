@@ -19,7 +19,7 @@ namespace Octopus.Tentacle.Tests.Util
         {
             var a = HashCalculator.Hash(Stream("Apple"));
             var b = HashCalculator.Hash(Stream("Applf"));
-            Assert.AreNotEqual(a, b);
+            Assert.That(b, Is.Not.EqualTo(a));
         }
 
         [Test]
@@ -27,14 +27,14 @@ namespace Octopus.Tentacle.Tests.Util
         {
             var a = HashCalculator.Hash(Stream("Apple"));
             var b = HashCalculator.Hash(Stream("Apple"));
-            Assert.AreEqual(a, b);
+            Assert.That(b, Is.EqualTo(a));
         }
 
         [Test]
         public void ShouldComputeHashPredictably()
         {
             var hash = HashCalculator.Hash(Stream(TextToHash));
-            Assert.AreEqual(hash, HashOfAbove);
+            Assert.That(hash, Is.EqualTo(HashOfAbove));
         }
 
         Stream Stream(string input)

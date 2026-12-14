@@ -47,6 +47,9 @@ partial class Build : NukeBuild
     [Parameter] string TestRuntime = "";
     [Parameter] string TestFilter = "";
 
+    [Parameter("How long a single test may run before vstest kills the test host and the test target fails, such as 10m or 90s.")]
+    readonly string TestHangTimeout = "10m";
+
     [NuGetPackage(
         packageId: "wix",
         packageExecutable: "heat.exe")]
