@@ -66,8 +66,10 @@ namespace Octopus.Tentacle.Tests.Integration
         [TentacleConfigurations(scriptServiceToTest: ScriptServiceVersionToTest.None)]
         public async Task LongRunningFileUploadsToTentacleAreRetried(TentacleConfigurationTestCase tentacleConfigurationTestCase)
         {
-            // 100MB file which well exceeds any networking buffers, making it easy to control what is happening over the network.
-            var fileSize = 1024*1024*100;
+            // 10MB file which well exceeds any networking buffers, making it easy to control what is happening over the network.
+            // Keep it small: the file is sent at least twice and downloaded once, and on a busy agent the port forwarder
+            // has moved as little as 0.3MB/s, so a 100MB file couldn't finish within the test's 2-minute timeout.
+            var fileSize = 1024 * 1024 * 10;
             bool hasSlept = false;
             await using var clientTentacle = await tentacleConfigurationTestCase.CreateBuilder()
                 .WithPortForwarderDataLogging()
@@ -78,7 +80,7 @@ namespace Octopus.Tentacle.Tests.Integration
                 .WithPortForwarder(out var portForwarder)
                 .WithByteTransferTracker(bytesTransferredCallback: (ClientToTentacleBytes, _, _) =>
                 {
-                    // Once about 30MB has been sent over the network, we are sure this is the file upload.
+                    // Once about a third of the file has been sent over the network, we are sure this is the file upload.
                     // which is what we want to interrupt.
                     if (ClientToTentacleBytes > fileSize / 3 && !hasSlept)
                     {
