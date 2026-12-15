@@ -148,11 +148,12 @@ namespace Octopus.Tentacle.Tests.Integration
                     .Print("hello")
                     .Sleep(TimeSpan.FromSeconds(1))
                     .Print("waitingtobestopped")
-                    .Sleep(TimeSpan.FromSeconds(100)))
+                    // Sleep for longer than the test timeout, so a script that isn't stopped makes the test time out.
+                    .Sleep(TimeSpan.FromMinutes(5)))
                 .Build();
 
             var scriptCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
-            var stopWatch = Stopwatch.StartNew();
+            var hitWaitingToBeStoppedInLogs = false;
             Exception? actualException = null;
 
             try
@@ -161,6 +162,7 @@ namespace Octopus.Tentacle.Tests.Integration
                 {
                     if (onScriptStatusResponseReceived.Logs.JoinLogs().Contains("waitingtobestopped"))
                     {
+                        hitWaitingToBeStoppedInLogs = true;
                         scriptCancellationTokenSource.Cancel();
                     }
                 });
@@ -170,10 +172,9 @@ namespace Octopus.Tentacle.Tests.Integration
                 actualException = ex;
             }
 
-            stopWatch.Stop();
-
             actualException.Should().NotBeNull().And.BeOfType<OperationCanceledException>().And.Match<Exception>(x => x.Message == "Script execution was cancelled");
-            stopWatch.Elapsed.Should().BeLessOrEqualTo(TimeSpan.FromSeconds(10));
+            hitWaitingToBeStoppedInLogs.Should().BeTrue("the script should have been cancelled after it printed waitingtobestopped");
+            CancellationToken.IsCancellationRequested.Should().BeFalse("the script should stop because it was cancelled, not because the test timed out");
 
             recordedUsages.For(nameof(IAsyncClientScriptServiceV2.StartScriptAsync)).Started.Should().Be(1);
             recordedUsages.For(nameof(IAsyncClientScriptServiceV2.GetStatusAsync)).Started.Should().BeGreaterThan(1);
