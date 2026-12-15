@@ -15,7 +15,7 @@
     <PackageReference Include="Nuke.Common" Version="10.1.0" />
     <PackageReference Include="Octopus.1Password.Sdk" Version="1.0.661" />
     <PackageReference Include="System.IO.FileSystem.AccessControl" Version="5.0.0" />
-    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
   </ItemGroup>
 
   <!-- Pin transitive dependencies of Nuke.Common 10.1.0 to fix known CVEs -->
