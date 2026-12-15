@@ -42,15 +42,16 @@ namespace Octopus.Tentacle.Startup
 
         public static void AssertConfigurationIsCorrect()
         {
-            var rule = LogManager.Configuration.LoggingRules.SingleOrDefault(r => r.LoggerNamePattern == LoggerName);
+            var configuration = LogManager.Configuration ?? throw new Exception($"NLog has not been configured. {HelpMessage}");
+            var rule = configuration.LoggingRules.SingleOrDefault(r => r.LoggerNamePattern == LoggerName);
             if (rule == null)
                 throw new Exception($"It looks like the {LoggerName} logging rule is not configured. {HelpMessage}");
 
             if (rule.Targets.Count != 1)
                 throw new Exception($"The {LoggerName} rule should only have a single target. {HelpMessage}");
 
-            var fileTarget = rule.Targets.Single() as FileTarget;
-            if (fileTarget == null)
+            var target = rule.Targets.Single();
+            if (target is not (FileTarget or ConcurrentFileTarget))
                 throw new Exception($"The {LoggerName} rule should write to a file target. {HelpMessage}");
         }
 

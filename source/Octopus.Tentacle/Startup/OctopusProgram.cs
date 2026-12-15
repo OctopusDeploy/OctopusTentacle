@@ -300,9 +300,13 @@ namespace Octopus.Tentacle.Startup
         {
 #if !NLOG_HAS_EVENT_LOG_TARGET
             if (PlatformDetection.IsRunningOnWindows)
-                Target.Register<EventLogTarget>("EventLog");
+            {
+                LogManager.Setup().SetupExtensions(s => s.RegisterTarget<EventLogTarget>("EventLog"));
+            }
             else
-                Target.Register<NullLogTarget>("EventLog");
+            {
+                LogManager.Setup().SetupExtensions(s => s.RegisterTarget<NullLogTarget>("EventLog"));
+            }
 #endif
 #if REQUIRES_EXPLICIT_LOG_CONFIG
             var nLogFileExtension = !KubernetesSupportDetection.IsRunningAsKubernetesAgent
@@ -319,26 +323,43 @@ namespace Octopus.Tentacle.Startup
             if (Environment.GetEnvironmentVariable("OCTOPUS__TENTACLE__LOGLEVEL") is { } logLevel &&
                 LogLevel.AllLevels.Any(l => l.Name == logLevel))
             {
-                LogManager.Configuration.Variables["logLevel"] = logLevel;
+                GetLoggingConfiguration().Variables["logLevel"] = logLevel;
                 LogManager.ReconfigExistingLoggers();
             }
 
             AssertLoggingConfigurationIsCorrect();
         }
 
+        static NLog.Config.LoggingConfiguration GetLoggingConfiguration()
+            => LogManager.Configuration ?? throw new Exception("Invalid logging configuration: NLog has not been configured.");
+
+        // StdErr is a Layout<bool> from NLog 6; our .nlog files only ever set it to a fixed value
+        static bool IsWritingToStdErr(ColoredConsoleTarget target)
+            => target.StdErr is { IsFixed: true, FixedValue: true };
+
         static void AssertLoggingConfigurationIsCorrect()
         {
-            var stdout = LogManager.Configuration.FindTargetByName(StdOutTargetName) as ColoredConsoleTarget;
-            if (stdout == null)
-                throw new Exception($"Invalid logging configuration: missing target '{StdOutTargetName}'");
-            if (stdout.StdErr)
-                throw new Exception($"Invalid logging configuration: {StdOutTargetName} should not be redirecting to stderr.");
+            var configuration = GetLoggingConfiguration();
 
-            var stderr = LogManager.Configuration.FindTargetByName(StdErrTargetName);
+            var stdout = configuration.FindTargetByName(StdOutTargetName) as ColoredConsoleTarget;
+            if (stdout == null)
+            {
+                throw new Exception($"Invalid logging configuration: missing target '{StdOutTargetName}'");
+            }
+            if (IsWritingToStdErr(stdout))
+            {
+                throw new Exception($"Invalid logging configuration: {StdOutTargetName} should not be redirecting to stderr.");
+            }
+
+            var stderr = configuration.FindTargetByName(StdErrTargetName) as ColoredConsoleTarget;
             if (stderr == null)
+            {
                 throw new Exception($"Invalid logging configuration: missing target '{StdErrTargetName}'");
-            if (stdout.StdErr)
+            }
+            if (!IsWritingToStdErr(stderr))
+            {
                 throw new Exception($"Invalid logging configuration: {StdErrTargetName} should be redirecting to stderr, but isn't.");
+            }
 
             LogFileOnlyLogger.AssertConfigurationIsCorrect();
         }
@@ -358,12 +379,19 @@ namespace Octopus.Tentacle.Startup
         static void DisableConsoleLogging()
         {
             // Suppress logging to the console by removing the console logger for stdout
-            var c = LogManager.Configuration;
+            var c = GetLoggingConfiguration();
 
             // Note: this matches the target name in *.nlog
             var stdoutTarget = c.FindTargetByName(StdOutTargetName);
+            if (stdoutTarget == null)
+            {
+                return;
+            }
+
             foreach (var rule in c.LoggingRules)
+            {
                 rule.Targets.Remove(stdoutTarget);
+            }
 
             LogManager.Configuration = c;
         }

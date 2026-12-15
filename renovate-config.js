@@ -110,9 +110,12 @@ module.exports = {
       ],
     },
     {
-      matchPackageNames: ['NLog'],
+      // NLog.Targets.ConcurrentFile is the NLog 5 FileTarget, released in step with NLog and depending on the same version.
+      groupName: 'NLog',
+      matchPackageNames: ['NLog', 'NLog.Targets.ConcurrentFile'],
       prBodyNotes: [
         'NLog is Tentacle\'s production logger. Review release notes for changes to configuration, layouts and targets.',
+        'Keep NLog and NLog.Targets.ConcurrentFile on the same version. Tentacle uses ConcurrentFile for concurrentWrites and rolling archive numbering.',
       ],
     },
     {

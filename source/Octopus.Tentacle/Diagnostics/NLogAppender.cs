@@ -12,7 +12,7 @@ namespace Octopus.Tentacle.Diagnostics
 
         public NLogAppender()
         {
-            logger = (OctopusNLogger)LogManager.GetLogger("Octopus", typeof(OctopusNLogger));
+            logger = LogManager.LogFactory.GetLogger<OctopusNLogger>("Octopus");
         }
 
         public void WriteEvent(LogEvent logEvent)
