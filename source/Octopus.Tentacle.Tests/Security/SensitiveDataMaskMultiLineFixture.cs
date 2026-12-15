@@ -26,7 +26,7 @@ namespace Octopus.Tentacle.Tests.Security
                         result += sanitized;
                     });
 
-            Assert.AreEqual(SensitiveDataMask.Mask, result);
+            Assert.That(result, Is.EqualTo(SensitiveDataMask.Mask));
         }
 
         [Test]
@@ -48,7 +48,7 @@ namespace Octopus.Tentacle.Tests.Security
                         result += sanitized;
                     });
 
-            Assert.AreEqual(string.Concat(raw), result);
+            Assert.That(result, Is.EqualTo(string.Concat(raw)));
         }
 
         [Test]
@@ -72,7 +72,7 @@ namespace Octopus.Tentacle.Tests.Security
 
             // There are two instances of the Mask because these will be output by different actions.
             // i.e. logged to different lines
-            Assert.AreEqual("<Message>" + SensitiveDataMask.Mask + SensitiveDataMask.Mask + "</Message>", result);
+            Assert.That(result, Is.EqualTo("<Message>" + SensitiveDataMask.Mask + SensitiveDataMask.Mask + "</Message>"));
         }
 
         [Test]
@@ -95,7 +95,7 @@ namespace Octopus.Tentacle.Tests.Security
                         result += sanitized;
                     });
 
-            Assert.AreEqual("Single Line Secret: " + SensitiveDataMask.Mask + " Multi-line Secret: " + SensitiveDataMask.Mask, result);
+            Assert.That(result, Is.EqualTo("Single Line Secret: " + SensitiveDataMask.Mask + " Multi-line Secret: " + SensitiveDataMask.Mask));
         }
 
         [Test]
@@ -117,7 +117,7 @@ namespace Octopus.Tentacle.Tests.Security
                         result += sanitized;
                     });
 
-            Assert.AreEqual("multi" + SensitiveDataMask.Mask + "secret", result);
+            Assert.That(result, Is.EqualTo("multi" + SensitiveDataMask.Mask + "secret"));
         }
 
         AhoCorasick CreateTrie(params string[] args)

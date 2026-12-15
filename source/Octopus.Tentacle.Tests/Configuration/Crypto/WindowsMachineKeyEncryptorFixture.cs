@@ -15,8 +15,8 @@ namespace Octopus.Tentacle.Tests.Configuration.Crypto
             var wme = new WindowsMachineKeyEncryptor();
             var encrypted = wme.Encrypt("FooBar");
             var decrypted = wme.Decrypt(encrypted);
-            Assert.AreNotEqual(encrypted, "FooBar");
-            Assert.AreEqual(decrypted, "FooBar");
+            Assert.That(encrypted, Is.Not.EqualTo("FooBar"));
+            Assert.That(decrypted, Is.EqualTo("FooBar"));
         }
     }
 }

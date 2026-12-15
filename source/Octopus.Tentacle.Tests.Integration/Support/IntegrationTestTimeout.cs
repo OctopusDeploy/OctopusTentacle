@@ -4,7 +4,10 @@ using NUnit.Framework;
 
 namespace Octopus.Tentacle.Tests.Integration.Support
 {
-    public class IntegrationTestTimeout : TimeoutAttribute
+    // NUnit 5 fails any test with a TimeoutAttribute on .NET, because it can't abort the test thread there.
+    // CancelAfterAttribute cancels TestContext.CurrentContext.CancellationToken instead, which IntegrationTest
+    // links into its own CancellationToken. Tests only stop if they observe that token.
+    public class IntegrationTestTimeout : CancelAfterAttribute
     {
         public IntegrationTestTimeout(int timeoutInSeconds) : base((int)TimeSpan.FromSeconds(timeoutInSeconds).TotalMilliseconds)
         {

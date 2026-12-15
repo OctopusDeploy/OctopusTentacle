@@ -101,7 +101,7 @@ namespace Octopus.Tentacle.Tests.Integration.Startup
                 serviceConfigurationState);
 
             //Check that the systemd unit service file has been written
-            Assert.IsTrue(await DoesServiceUnitFileExist(instance), "The service unit file has not been created");
+            Assert.That(await DoesServiceUnitFileExist(instance), Is.True, "The service unit file has not been created");
 
             var status = await GetServiceStatus(instance);
             status["ActiveState"].Should().Be("active");
@@ -110,10 +110,10 @@ namespace Octopus.Tentacle.Tests.Integration.Startup
             status["User"].Should().Be(username ?? "root");
 
             //Check that the Service is running
-            Assert.IsTrue(await IsServiceRunning(instance), "The service is not running");
+            Assert.That(await IsServiceRunning(instance), Is.True, "The service is not running");
 
             //Check that the service is enabled to run on startup
-            Assert.IsTrue(await IsServiceEnabled(instance), "The service has not been enabled to run on startup");
+            Assert.That(await IsServiceEnabled(instance), Is.True, "The service has not been enabled to run on startup");
 
             var stopServiceConfigurationState = new ServiceConfigurationState
             {
@@ -128,13 +128,13 @@ namespace Octopus.Tentacle.Tests.Integration.Startup
                 stopServiceConfigurationState);
 
             //Check that the Service has stopped
-            Assert.IsFalse(await IsServiceRunning(instance), "The service has not been stopped");
+            Assert.That(await IsServiceRunning(instance), Is.False, "The service has not been stopped");
 
             //Check that the service is disabled
-            Assert.IsFalse(await IsServiceEnabled(instance), "The service has not been disabled");
+            Assert.That(await IsServiceEnabled(instance), Is.False, "The service has not been disabled");
 
             //Check that the service is disabled
-            Assert.IsFalse(await DoesServiceUnitFileExist(instance), "The service unit file still exists");
+            Assert.That(await DoesServiceUnitFileExist(instance), Is.False, "The service unit file still exists");
         }
 
         void WriteUnixFile(string path)

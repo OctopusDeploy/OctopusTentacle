@@ -25,7 +25,7 @@ namespace Octopus.Tentacle.Tests.Configuration
 
             initializer.InitializeProxy();
 
-            Assert.NotNull(WebRequest.DefaultWebProxy);
+            Assert.That(WebRequest.DefaultWebProxy, Is.Not.Null);
         }
 
         [Test]
@@ -41,7 +41,7 @@ namespace Octopus.Tentacle.Tests.Configuration
 
             initializer.InitializeProxy();
 
-            Assert.Null(WebRequest.DefaultWebProxy);
+            Assert.That(WebRequest.DefaultWebProxy, Is.Null);
         }
 
         [Test]
@@ -59,8 +59,8 @@ namespace Octopus.Tentacle.Tests.Configuration
 
             var credentials = (NetworkCredential)WebRequest.DefaultWebProxy.Credentials;
 
-            Assert.AreEqual("password", credentials.Password);
-            Assert.AreEqual("username", credentials.UserName);
+            Assert.That(credentials.Password, Is.EqualTo("password"));
+            Assert.That(credentials.UserName, Is.EqualTo("username"));
         }
 
         [Test]
@@ -78,8 +78,8 @@ namespace Octopus.Tentacle.Tests.Configuration
 
             var proxyUri = WebRequest.DefaultWebProxy.GetProxy(new Uri("http://google.com"));
 
-            Assert.AreEqual("127.0.0.1", proxyUri.Host);
-            Assert.AreEqual(8888, proxyUri.Port);
+            Assert.That(proxyUri.Host, Is.EqualTo("127.0.0.1"));
+            Assert.That(proxyUri.Port, Is.EqualTo(8888));
         }
 
         [Test]
@@ -97,8 +97,8 @@ namespace Octopus.Tentacle.Tests.Configuration
 
             var credentials = (NetworkCredential)WebRequest.DefaultWebProxy.Credentials;
 
-            Assert.AreEqual("", credentials.Password);
-            Assert.AreEqual("", credentials.UserName);
+            Assert.That(credentials.Password, Is.EqualTo(""));
+            Assert.That(credentials.UserName, Is.EqualTo(""));
         }
 
         ProxyInitializer BuildProxyInitializer(bool useDefaultProxy,

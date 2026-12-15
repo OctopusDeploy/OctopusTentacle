@@ -29,9 +29,9 @@
         <PackageReference Include="NSubstitute" Version="6.2.0" />
         <PackageReference Include="FluentAssertions" Version="7.2.2" />
         <PackageReference Include="Assent" Version="1.9.3" />
-        <PackageReference Include="NUnit" Version="3.14.0" />
+        <PackageReference Include="NUnit" Version="5.0.0" />
         <PackageReference Include="Octopus.TestPortForwarder" Version="7.0.790" />
-        <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+        <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
         <PackageReference Include="Serilog.Sinks.NUnit" Version="1.0.3" />
         <PackageReference Include="TeamCity.VSTest.TestAdapter" Version="1.0.42" />
         <PackageReference Include="Serilog" Version="4.4.2" />

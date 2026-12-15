@@ -22,10 +22,10 @@ namespace Octopus.Tentacle.Tests.Integration.Support
             Logger = new SerilogLoggerBuilder().Build().ForContext(GetType());
             Logger.Information("Test started");
 
-            // Time out the cancellation token so we cancel the test if it takes too long
-            // The IntegrationTestTimeout attribute will also cancel the test if it takes too long, but nunit will not call TearDown on the test 
-            // in this scenario and so will fail to cancel the cancellation token and clean up the test gracefully, potentially leading to execution timeout errors
-            cancellationTokenSource = new CancellationTokenSource(IntegrationTestTimeout.TestTimeoutInMilliseconds() - TimeSpan.FromSeconds(5).Milliseconds);
+            // The IntegrationTestTimeout attribute cancels NUnit's test cancellation token when the test takes too long.
+            // Link to it, and also time out our own token, so tests are cancelled even when the attribute is missing.
+            cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CurrentContext.CancellationToken);
+            cancellationTokenSource.CancelAfter(IntegrationTestTimeout.TestTimeoutInMilliseconds() - (int)TimeSpan.FromSeconds(5).TotalMilliseconds);
             CancellationToken = cancellationTokenSource.Token;
         }
         

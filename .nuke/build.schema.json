@@ -230,6 +230,10 @@
         "TestFramework": {
           "type": "string"
         },
+        "TestHangTimeout": {
+          "type": "string",
+          "description": "How long a single test may run before vstest kills the test host and the test target fails, such as 10m or 90s"
+        },
         "TestRuntime": {
           "type": "string"
         }

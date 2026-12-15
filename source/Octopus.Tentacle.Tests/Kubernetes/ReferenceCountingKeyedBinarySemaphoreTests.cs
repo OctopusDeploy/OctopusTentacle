@@ -8,7 +8,7 @@ using Octopus.Tentacle.Kubernetes.Synchronisation.Internal;
 namespace Octopus.Tentacle.Tests.Kubernetes
 {
     [TestFixture]
-    [Timeout(20000)] //Timeout test after 20 seconds
+    [CancelAfter(20000)] //Cancel the test after 20 seconds
     public class ReferenceCountingKeyedBinarySemaphoreTests
     {
         [Test]
@@ -20,7 +20,7 @@ namespace Octopus.Tentacle.Tests.Kubernetes
             var periodToWaitForLock = TimeSpan.FromSeconds(2); // How long should the task wait to attempt to acquire the lock.
             
             // Block on the shared key
-            await referenceCountingSemaphore.WaitAsync(sharedKey, CancellationToken.None);
+            await referenceCountingSemaphore.WaitAsync(sharedKey, TestContext.CurrentContext.CancellationToken);
             
             // An attempt to acquire the lock should block (and ultimately fail when we timeout the attempt)
             try
@@ -41,8 +41,8 @@ namespace Octopus.Tentacle.Tests.Kubernetes
             var referenceCountingSemaphore = new ReferenceCountingKeyedBinarySemaphore<string>();
 
             // Act
-            await referenceCountingSemaphore.WaitAsync("firstKey", CancellationToken.None);
-            var disposable = await referenceCountingSemaphore.WaitAsync("secondKey", CancellationToken.None);
+            await referenceCountingSemaphore.WaitAsync("firstKey", TestContext.CurrentContext.CancellationToken);
+            var disposable = await referenceCountingSemaphore.WaitAsync("secondKey", TestContext.CurrentContext.CancellationToken);
 
             disposable.Should().NotBeNull();
         }
@@ -56,11 +56,11 @@ namespace Octopus.Tentacle.Tests.Kubernetes
             var sharedKey = "SomeSharedKey";
             
             // Act
-            var disposableLock1 = await referenceCountingSemaphore.WaitAsync(sharedKey, CancellationToken.None);
+            var disposableLock1 = await referenceCountingSemaphore.WaitAsync(sharedKey, TestContext.CurrentContext.CancellationToken);
             disposableLock1.Dispose();
             
             // Assert
-            await referenceCountingSemaphore.WaitAsync(sharedKey, CancellationToken.None);
+            await referenceCountingSemaphore.WaitAsync(sharedKey, TestContext.CurrentContext.CancellationToken);
         }
     }
 }

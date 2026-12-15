@@ -18,19 +18,19 @@ namespace Octopus.Manager.Tentacle.Tests.Utils
             {
                 // Arrange: Ensure there is no current identifier
                 File.Delete(identifierFullPath);
-                Assert.False(File.Exists(identifierFullPath));
+                Assert.That(File.Exists(identifierFullPath), Is.False);
 
                 // Act: Get the identifier
                 var sut = new TentacleManagerInstanceIdentifierService(identifierFullPath);
                 var identifierValue = await sut.GetIdentifier();
 
                 // Assert: The identifier returned should match the contents of the file we expect to be created
-                Assert.IsNotNull(identifierValue);
-                Assert.IsNotEmpty(identifierValue);
-                Assert.True(File.Exists(identifierFullPath));
+                Assert.That(identifierValue, Is.Not.Null);
+                Assert.That(identifierValue, Is.Not.Empty);
+                Assert.That(File.Exists(identifierFullPath), Is.True);
                 var identifierFileContents = File.ReadAllLines(identifierFullPath);
-                Assert.AreEqual(1, identifierFileContents.Length);
-                Assert.AreEqual(identifierValue, identifierFileContents.Single());
+                Assert.That(identifierFileContents.Length, Is.EqualTo(1));
+                Assert.That(identifierFileContents.Single(), Is.EqualTo(identifierValue));
             }
             finally
             {
@@ -53,7 +53,7 @@ namespace Octopus.Manager.Tentacle.Tests.Utils
                 var identifierValue = await sut.GetIdentifier();
 
                 // Assert: The identifier returned should match the contents of the pre-existing file
-                Assert.AreEqual(identifier, identifierValue);
+                Assert.That(identifierValue, Is.EqualTo(identifier));
             }
             finally
             {
@@ -80,10 +80,10 @@ namespace Octopus.Manager.Tentacle.Tests.Utils
                 Assert.DoesNotThrow(() => Guid.Parse(identifierValue));
                 // Assert: The identifier file should not contain the original invalid value(s)
                 var identifierFileContents = File.ReadAllLines(identifierFullPath);
-                Assert.AreEqual(1, identifierFileContents.Length);
+                Assert.That(identifierFileContents.Length, Is.EqualTo(1));
                 var identifierFileContentsLine = identifierFileContents.Single();
-                Assert.IsFalse(identifierFileContentsLine.Contains(invalidLine1));
-                Assert.IsFalse(identifierFileContentsLine.Contains(invalidLine2));
+                Assert.That(identifierFileContentsLine.Contains(invalidLine1), Is.False);
+                Assert.That(identifierFileContentsLine.Contains(invalidLine2), Is.False);
             }
             finally
             {
