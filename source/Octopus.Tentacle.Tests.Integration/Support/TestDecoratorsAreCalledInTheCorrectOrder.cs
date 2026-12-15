@@ -51,7 +51,7 @@ namespace Octopus.Tentacle.Tests.Integration.Support
         }
 
         [Test]
-        public void ProxyGeneratedDecoratorsAreFirst()
+        public async Task ProxyGeneratedDecoratorsAreFirst()
         {
             var list = new List<int>();
             IRecordedMethodUsages recordedUsages = new MethodUsages();
@@ -69,7 +69,7 @@ namespace Octopus.Tentacle.Tests.Integration.Support
                 .RecordMethodUsages<IAsyncClientScriptServiceV2>(out recordedUsages)
                 .Build();
 
-            Assert.ThrowsAsync<Exception>(async () => await decorator.Decorate(new NoOPClientScriptService()).CompleteScriptAsync(SomeCompleteScriptCommandV2(), SomeHalibutProxyRequestOptions()));
+            await Assert.ThrowsAsync<Exception>(async () => await decorator.Decorate(new NoOPClientScriptService()).CompleteScriptAsync(SomeCompleteScriptCommandV2(), SomeHalibutProxyRequestOptions()));
 
             var usage = recordedUsages.ForAll();
 
