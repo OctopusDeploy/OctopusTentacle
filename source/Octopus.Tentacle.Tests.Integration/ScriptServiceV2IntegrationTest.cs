@@ -152,7 +152,9 @@ namespace Octopus.Tentacle.Tests.Integration
                 .Build();
 
             var scriptCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
-            var stopWatch = Stopwatch.StartNew();
+            // Time only from the cancellation request. Starting the script and polling until it
+            // prints can take over 10 seconds on a busy agent, and isn't what this test checks.
+            Stopwatch? cancellationDuration = null;
             Exception? actualException = null;
 
             try
@@ -161,6 +163,7 @@ namespace Octopus.Tentacle.Tests.Integration
                 {
                     if (onScriptStatusResponseReceived.Logs.JoinLogs().Contains("waitingtobestopped"))
                     {
+                        cancellationDuration ??= Stopwatch.StartNew();
                         scriptCancellationTokenSource.Cancel();
                     }
                 });
@@ -170,10 +173,11 @@ namespace Octopus.Tentacle.Tests.Integration
                 actualException = ex;
             }
 
-            stopWatch.Stop();
+            cancellationDuration?.Stop();
 
             actualException.Should().NotBeNull().And.BeOfType<OperationCanceledException>().And.Match<Exception>(x => x.Message == "Script execution was cancelled");
-            stopWatch.Elapsed.Should().BeLessOrEqualTo(TimeSpan.FromSeconds(10));
+            cancellationDuration.Should().NotBeNull("the script should have been cancelled after it printed waitingtobestopped");
+            cancellationDuration!.Elapsed.Should().BeLessOrEqualTo(TimeSpan.FromSeconds(10));
 
             recordedUsages.For(nameof(IAsyncClientScriptServiceV2.StartScriptAsync)).Started.Should().Be(1);
             recordedUsages.For(nameof(IAsyncClientScriptServiceV2.GetStatusAsync)).Started.Should().BeGreaterThan(1);
