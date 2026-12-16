@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 
@@ -34,7 +35,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard.Views
 
         async void RefreshClicked(object sender, RoutedEventArgs e)
         {
-            await viewModel.RefreshSpaceData();
+            await viewModel.RefreshSpaceData(CancellationToken.None);
         }
     }
 }

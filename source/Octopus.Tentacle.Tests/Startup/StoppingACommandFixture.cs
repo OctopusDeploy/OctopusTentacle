@@ -10,10 +10,10 @@ using Octopus.Tentacle.Startup;
 namespace Octopus.Tentacle.Tests.Startup
 {
     [TestFixture]
-    public class AbstractCommandFixture
+    public class StoppingACommandFixture
     {
         [Test]
-        public async Task StoppingTheCommandCancelsItsWorkAndReportsAControlledFailure()
+        public async Task CancelsItsWorkAndReportsAControlledFailure()
         {
             var command = new WaitUntilStoppedCommand();
             ICommand commandInterface = command;

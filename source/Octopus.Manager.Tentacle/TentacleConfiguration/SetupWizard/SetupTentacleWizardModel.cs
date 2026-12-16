@@ -536,7 +536,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                 OnPropertyChanged();
                 if (!string.IsNullOrEmpty(selectedSpace))
 #pragma warning disable 4014 // we want this to be async
-                    LoadSpaceData(async client => await LoadSpaceSpecificData(client));
+                    LoadSpaceData(async (client, cancellationToken) => await LoadSpaceSpecificData(client, cancellationToken), CancellationToken.None);
 #pragma warning restore 4014
             }
         }
@@ -575,27 +575,27 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
 
         public ReviewAndRunScriptTabViewModel ReviewAndRunScriptTabViewModel { get; }
 
-        public async Task VerifyCredentials(ILog logger)
+        public async Task VerifyCredentials(ILog logger, CancellationToken cancellationToken)
         {
             try
             {
-                using (var client = await CreateClient())
+                using (var client = await CreateClient(cancellationToken))
                 {
                     var repository = new OctopusAsyncRepository(client);
                     logger.Info("Connecting to server: " + OctopusServerUrl);
 
-                    var root = await repository.LoadRootDocument(CancellationToken.None);
+                    var root = await repository.LoadRootDocument(cancellationToken);
                     logger.Info("Connected successfully, Octopus Server version: " + root.Version);
 
                     if (AuthMode == AuthMode.UsernamePassword)
                     {
                         logger.Info($"Authenticating as {username}...");
-                        await repository.Users.SignIn(new LoginCommand {Username = username, Password = password}, CancellationToken.None);
+                        await repository.Users.SignIn(new LoginCommand {Username = username, Password = password}, cancellationToken);
                     }
 
                     logger.Info("Authenticated successfully");
 
-                    var cofiguration = await repository.CertificateConfiguration.GetOctopusCertificate(CancellationToken.None);
+                    var cofiguration = await repository.CertificateConfiguration.GetOctopusCertificate(cancellationToken);
                     OctopusThumbprint = cofiguration.Thumbprint;
 
                     AreWorkersSupported = root.HasLink("Spaces") || root.HasLink("WorkerPools");
@@ -604,7 +604,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                     if (supportsSpaces)
                     {
                         logger.Info("Getting available spaces...");
-                        var spaces = await LoadAvailableSpaces(repository);
+                        var spaces = await LoadAvailableSpaces(repository, cancellationToken);
                         PotentialSpaces = spaces.Select(s => s.Name).ToArray();
                         AreSpacesSupported = true;
                     }
@@ -613,12 +613,12 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                         PotentialSpaces = new string[] { };
                         AreSpacesSupported = false;
 
-                        await LoadDataFromSpace(logger.Info, repository);
+                        await LoadDataFromSpace(logger.Info, repository, cancellationToken);
                     }
 
                     logger.Info("Credentials verified");
                     HaveCredentialsBeenVerified = true;
-                    currentUserId = (await repository.Users.GetCurrent(CancellationToken.None)).Id;
+                    currentUserId = (await repository.Users.GetCurrent(cancellationToken)).Id;
                 }
             }
             catch (OctopusValidationException ex)
@@ -631,17 +631,17 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
             }
         }
 
-        static async Task<SpaceResource[]> LoadAvailableSpaces(IOctopusSystemAsyncRepository repository)
+        static async Task<SpaceResource[]> LoadAvailableSpaces(IOctopusSystemAsyncRepository repository, CancellationToken cancellationToken)
         {
-            var currentUser = await repository.Users.GetCurrent(CancellationToken.None);
-            return await repository.Users.GetSpaces(currentUser, CancellationToken.None);
+            var currentUser = await repository.Users.GetCurrent(cancellationToken);
+            return await repository.Users.GetSpaces(currentUser, cancellationToken);
         }
 
-        public Task RefreshSpaceData()
+        public Task RefreshSpaceData(CancellationToken cancellationToken)
         {
-            return LoadSpaceData(async client =>
+            return LoadSpaceData(async (client, _) =>
             {
-                var spaces = await LoadAvailableSpaces(client.ForSystem());
+                var spaces = await LoadAvailableSpaces(client.ForSystem(), cancellationToken);
 
                 // Don't set any state yet, do this later once all data has been loaded
                 var loadedPotentialSpaces = spaces.Select(s => s.Name).ToArray();
@@ -661,14 +661,14 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                     throw new Exception(exceptionMessage);
                 }
 
-                await LoadSpaceSpecificData(client);
+                await LoadSpaceSpecificData(client, cancellationToken);
 
                 // Setting this state after all other data has been loaded so UI updates are synchronous
                 PotentialSpaces = loadedPotentialSpaces;
-            });
+            }, cancellationToken);
         }
 
-        Task<IOctopusAsyncClient> CreateClient()
+        Task<IOctopusAsyncClient> CreateClient(CancellationToken cancellationToken)
         {
             OctopusServerEndpoint endpoint = null;
             if (authMode == AuthMode.APIKey)
@@ -685,7 +685,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                 endpoint.Proxy = GetProxy();
             }
 
-            return OctopusAsyncClient.Create(endpoint, CancellationToken.None, new OctopusClientOptions());
+            return OctopusAsyncClient.Create(endpoint, cancellationToken, new OctopusClientOptions());
         }
 
         IWebProxy GetProxy()
@@ -701,16 +701,16 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
             return proxy;
         }
 
-        async Task LoadSpaceSpecificData(IOctopusAsyncClient client)
+        async Task LoadSpaceSpecificData(IOctopusAsyncClient client, CancellationToken cancellationToken)
         {
-            var spaceRepository = await new SpaceRepositoryFactory().CreateSpaceRepository(client, SelectedSpace, CancellationToken.None);
+            var spaceRepository = await new SpaceRepositoryFactory().CreateSpaceRepository(client, SelectedSpace, cancellationToken);
             await LoadDataFromSpace(_ =>
             {
                 /*users aren't actually interested in these progress messages, and we have nowhere to display them*/
-            }, spaceRepository);
+            }, spaceRepository, cancellationToken);
         }
 
-        async Task LoadSpaceData(Func<IOctopusAsyncClient, Task> loadAction)
+        async Task LoadSpaceData(Func<IOctopusAsyncClient, CancellationToken, Task> loadAction, CancellationToken cancellationToken)
         {
             if (IsLoadingSpaceData)
             {
@@ -724,14 +724,14 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
 
             try
             {
-                using (var client = await CreateClient())
+                using (var client = await CreateClient(cancellationToken))
                 {
                     if (AuthMode == AuthMode.UsernamePassword)
                     {
-                        await client.SignIn(new LoginCommand {Username = username, Password = password}, CancellationToken.None);
+                        await client.SignIn(new LoginCommand {Username = username, Password = password}, cancellationToken);
                     }
 
-                    await loadAction(client);
+                    await loadAction(client, cancellationToken);
                 }
             }
             catch (Exception ex)
@@ -744,9 +744,9 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
             }
         }
 
-        async Task LoadDataFromSpace(Action<string> onProgress, IOctopusSpaceAsyncRepository repository)
+        async Task LoadDataFromSpace(Action<string> onProgress, IOctopusSpaceAsyncRepository repository, CancellationToken cancellationToken)
         {
-            var spaceSpecificData = await SpaceSpecificData.LoadSpaceSpecificData(onProgress, repository);
+            var spaceSpecificData = await SpaceSpecificData.LoadSpaceSpecificData(onProgress, repository, cancellationToken);
             UpdateStateWithLoadedSpaceData(spaceSpecificData);
             IsSpaceDataLoaded = true;
         }
@@ -1029,13 +1029,13 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
         // Don't update any state while loading data.
         // This prevents the UI from changing multiple times while loading.
         // It should instead update synchronously after all data has been loaded.
-        public static async Task<SpaceSpecificData> LoadSpaceSpecificData(Action<string> onProgress, IOctopusSpaceAsyncRepository repository)
+        public static async Task<SpaceSpecificData> LoadSpaceSpecificData(Action<string> onProgress, IOctopusSpaceAsyncRepository repository, CancellationToken cancellationToken)
         {
             onProgress("Getting available roles...");
-            var machineRoles = await repository.MachineRoles.GetAllRoleNames(CancellationToken.None);
+            var machineRoles = await repository.MachineRoles.GetAllRoleNames(cancellationToken);
 
             onProgress("Getting available environments...");
-            var environments = await repository.Environments.GetAll(CancellationToken.None);
+            var environments = await repository.Environments.GetAll(cancellationToken);
 
             var areWorkersSupported = await repository.HasLink("WorkerPools");
             var workerPools = areWorkersSupported ? await LoadWorkerPools() : new List<WorkerPoolResource>();
@@ -1051,19 +1051,19 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
             async Task<List<WorkerPoolResource>> LoadWorkerPools()
             {
                 onProgress("Getting available worker pools...");
-                return await repository.WorkerPools.GetAll(CancellationToken.None);
+                return await repository.WorkerPools.GetAll(cancellationToken);
             }
 
             async Task<List<TagSetResource>> LoadTenantTagSets()
             {
                 onProgress("Getting available tenant tags...");
-                return await repository.TagSets.FindAll(null, new { scopes = new[] { "Tenant" } }, CancellationToken.None);
+                return await repository.TagSets.FindAll(null, new { scopes = new[] { "Tenant" } }, cancellationToken);
             }
 
             async Task<List<TenantResource>> LoadTenants()
             {
                 onProgress("Getting available tenants...");
-                return await repository.Tenants.GetAll(CancellationToken.None);
+                return await repository.Tenants.GetAll(cancellationToken);
             }
 
             async Task<(bool machinePoliciesAreSupported, List<MachinePolicyResource> machinePolicies)> GetMachinePolicies()
@@ -1071,7 +1071,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                 try
                 {
                     onProgress("Getting available machine policies...");
-                    return (true, await repository.MachinePolicies.FindAll(CancellationToken.None));
+                    return (true, await repository.MachinePolicies.FindAll(cancellationToken));
                 }
                 catch
                 {
