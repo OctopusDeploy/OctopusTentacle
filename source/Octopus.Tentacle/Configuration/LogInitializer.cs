@@ -42,7 +42,11 @@ namespace Octopus.Tentacle.Configuration
                 OctopusLogsDirectoryRenderer.LogsDirectory = logDirectory;
                 
                 // Reload the configuration so NLog picks up the change immediately 
-                NLog.LogManager.Configuration = NLog.LogManager.Configuration.Reload();
+                var reloadedConfiguration = NLog.LogManager.Configuration?.Reload();
+                if (reloadedConfiguration != null)
+                {
+                    NLog.LogManager.Configuration = reloadedConfiguration;
+                }
 
                 //log to the new log file that we were logging somewhere else
                 logFileOnlyLogger.Info(new string('=', 80));

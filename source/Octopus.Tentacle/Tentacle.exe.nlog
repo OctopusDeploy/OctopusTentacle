@@ -9,6 +9,9 @@
 
   <extensions>
     <add assembly="Tentacle"/>
+    <!-- NLog 6's own FileTarget dropped concurrentWrites and rolling archive numbering. This package
+         brings back the NLog 5 FileTarget and makes xsi:type="File" use it. -->
+    <add assembly="NLog.Targets.ConcurrentFile"/>
   </extensions>
 
   <variable name="appName" value="Octopus Tentacle" />
