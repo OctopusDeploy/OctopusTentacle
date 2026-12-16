@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using NSubstitute;
@@ -61,7 +62,7 @@ namespace Octopus.Tentacle.Tests.Commands
                 new MachineResource { Name = "m1", Thumbprint = expectedThumbPrint1 },
                 new MachineResource { Name = "m2", Thumbprint = expectedThumbPrint2 }
             };
-            asyncRepository.Machines.FindByThumbprint(Arg.Any<string>())
+            asyncRepository.Machines.FindByThumbprint(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .ReturnsForAnyArgs(matchingMachines.AsTask());
 
             Func<Task> exec = () => Command.Deregister(asyncRepository);
@@ -86,7 +87,7 @@ namespace Octopus.Tentacle.Tests.Commands
                                                    new SpaceRepositoryFactory(),
                                                    Substitute.For<ILogFileOnlyLogger>());
 
-            asyncRepository.Certificates.GetOctopusCertificate()
+            asyncRepository.Certificates.GetOctopusCertificate(Arg.Any<CancellationToken>())
                 .ReturnsForAnyArgs(new CertificateConfigurationResource { Thumbprint = expectedThumbPrint }.AsTask());
 
             const string machineName = "MachineToBeDeleted";
@@ -94,7 +95,7 @@ namespace Octopus.Tentacle.Tests.Commands
             {
                 new MachineResource { Name = machineName, Thumbprint = expectedThumbPrint }
             };
-            asyncRepository.Machines.FindByThumbprint(Arg.Any<string>())
+            asyncRepository.Machines.FindByThumbprint(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .ReturnsForAnyArgs(matchingMachines.AsTask());
 
             await Command.Deregister(asyncRepository);
@@ -120,7 +121,7 @@ namespace Octopus.Tentacle.Tests.Commands
                                                    new SpaceRepositoryFactory(),
                                                    Substitute.For<ILogFileOnlyLogger>());
 
-            asyncRepository.Certificates.GetOctopusCertificate()
+            asyncRepository.Certificates.GetOctopusCertificate(Arg.Any<CancellationToken>())
                 .ReturnsForAnyArgs(new CertificateConfigurationResource { Thumbprint = expectedThumbPrint }.AsTask());
 
             const string machineName = "MachineToBeDeleted";
@@ -128,7 +129,7 @@ namespace Octopus.Tentacle.Tests.Commands
             {
                 new MachineResource { Name = machineName, Thumbprint = expectedThumbPrint }
             };
-            asyncRepository.Machines.FindByThumbprint(Arg.Any<string>())
+            asyncRepository.Machines.FindByThumbprint(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .ReturnsForAnyArgs(matchingMachines.AsTask());
 
             await Command.Deregister(asyncRepository);

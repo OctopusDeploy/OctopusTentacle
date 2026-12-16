@@ -54,9 +54,9 @@ namespace Octopus.Tentacle.Tests.Commands
 
             var certificateConfigurationRepository = Substitute.For<ICertificateConfigurationRepository>();
             var certificateConfigurationResource = new CertificateConfigurationResource { Thumbprint = serverThumbprint };
-            certificateConfigurationRepository.GetOctopusCertificate().Returns(Task.FromResult(certificateConfigurationResource));
+            certificateConfigurationRepository.GetOctopusCertificate(Arg.Any<CancellationToken>()).Returns(Task.FromResult(certificateConfigurationResource));
             repository.CertificateConfiguration.Returns(certificateConfigurationRepository);
-            octopusClientInitializer.CreateClient(Arg.Any<ApiEndpointOptions>(), false)
+            octopusClientInitializer.CreateClient(Arg.Any<ApiEndpointOptions>(), false, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(octopusAsyncClient));
 
             var applicationInstanceSelector = Substitute.For<IApplicationInstanceSelector>();
@@ -105,7 +105,7 @@ namespace Octopus.Tentacle.Tests.Commands
                     x.CommunicationStyle == CommunicationStyle.TentaclePassive &&
                     x.Thumbprint == serverThumbprint));
 
-            operation.Received().ExecuteAsync(repository);
+            operation.Received().ExecuteAsync(repository, Arg.Any<CancellationToken>());
         }
 
         [Test]
@@ -230,7 +230,7 @@ namespace Octopus.Tentacle.Tests.Commands
                     x.CommunicationStyle == CommunicationStyle.TentacleActive &&
                     x.Thumbprint == serverThumbprint));
 
-            operation.Received().ExecuteAsync(repository);
+            operation.Received().ExecuteAsync(repository, Arg.Any<CancellationToken>());
         }
 
     }

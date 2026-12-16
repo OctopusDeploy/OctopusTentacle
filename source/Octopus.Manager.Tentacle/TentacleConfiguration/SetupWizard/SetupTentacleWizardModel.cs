@@ -584,18 +584,18 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                     var repository = new OctopusAsyncRepository(client);
                     logger.Info("Connecting to server: " + OctopusServerUrl);
 
-                    var root = await repository.LoadRootDocument();
+                    var root = await repository.LoadRootDocument(CancellationToken.None);
                     logger.Info("Connected successfully, Octopus Server version: " + root.Version);
 
                     if (AuthMode == AuthMode.UsernamePassword)
                     {
                         logger.Info($"Authenticating as {username}...");
-                        await repository.Users.SignIn(new LoginCommand {Username = username, Password = password});
+                        await repository.Users.SignIn(new LoginCommand {Username = username, Password = password}, CancellationToken.None);
                     }
 
                     logger.Info("Authenticated successfully");
 
-                    var cofiguration = await repository.CertificateConfiguration.GetOctopusCertificate();
+                    var cofiguration = await repository.CertificateConfiguration.GetOctopusCertificate(CancellationToken.None);
                     OctopusThumbprint = cofiguration.Thumbprint;
 
                     AreWorkersSupported = root.HasLink("Spaces") || root.HasLink("WorkerPools");
@@ -618,7 +618,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
 
                     logger.Info("Credentials verified");
                     HaveCredentialsBeenVerified = true;
-                    currentUserId = (await repository.Users.GetCurrent()).Id;
+                    currentUserId = (await repository.Users.GetCurrent(CancellationToken.None)).Id;
                 }
             }
             catch (OctopusValidationException ex)
@@ -633,8 +633,8 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
 
         static async Task<SpaceResource[]> LoadAvailableSpaces(IOctopusSystemAsyncRepository repository)
         {
-            var currentUser = await repository.Users.GetCurrent();
-            return await repository.Users.GetSpaces(currentUser);
+            var currentUser = await repository.Users.GetCurrent(CancellationToken.None);
+            return await repository.Users.GetSpaces(currentUser, CancellationToken.None);
         }
 
         public Task RefreshSpaceData()
@@ -685,7 +685,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
                 endpoint.Proxy = GetProxy();
             }
 
-            return OctopusAsyncClient.Create(endpoint, new OctopusClientOptions());
+            return OctopusAsyncClient.Create(endpoint, CancellationToken.None, new OctopusClientOptions());
         }
 
         IWebProxy GetProxy()
@@ -703,7 +703,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
 
         async Task LoadSpaceSpecificData(IOctopusAsyncClient client)
         {
-            var spaceRepository = await new SpaceRepositoryFactory().CreateSpaceRepository(client, SelectedSpace);
+            var spaceRepository = await new SpaceRepositoryFactory().CreateSpaceRepository(client, SelectedSpace, CancellationToken.None);
             await LoadDataFromSpace(_ =>
             {
                 /*users aren't actually interested in these progress messages, and we have nowhere to display them*/
@@ -1032,7 +1032,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
         public static async Task<SpaceSpecificData> LoadSpaceSpecificData(Action<string> onProgress, IOctopusSpaceAsyncRepository repository)
         {
             onProgress("Getting available roles...");
-            var machineRoles = await repository.MachineRoles.GetAllRoleNames();
+            var machineRoles = await repository.MachineRoles.GetAllRoleNames(CancellationToken.None);
 
             onProgress("Getting available environments...");
             var environments = await repository.Environments.GetAll(CancellationToken.None);

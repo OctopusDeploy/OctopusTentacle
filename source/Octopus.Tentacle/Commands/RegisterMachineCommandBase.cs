@@ -130,10 +130,10 @@ namespace Octopus.Tentacle.Commands
             log.Info($"Registering the tentacle with the server at {api.ServerUri}");
 
             using var client = proxyOverride == null
-                ? await octopusClientInitializer.CreateClient(api, useDefaultProxy)
-                : await octopusClientInitializer.CreateClient(api, proxyOverride);
+                ? await octopusClientInitializer.CreateClient(api, useDefaultProxy, StoppingToken)
+                : await octopusClientInitializer.CreateClient(api, proxyOverride, StoppingToken);
 
-            var spaceRepository = await spaceRepositoryFactory.CreateSpaceRepository(client, spaceName);
+            var spaceRepository = await spaceRepositoryFactory.CreateSpaceRepository(client, spaceName, StoppingToken);
             await RegisterMachine(client.ForSystem(), spaceRepository, serverAddress, serverCheckResult, communicationStyle);
         }
 
@@ -182,7 +182,7 @@ namespace Octopus.Tentacle.Commands
 
             try
             {
-                await registerMachineOperation.ExecuteAsync(repository);
+                await registerMachineOperation.ExecuteAsync(repository, StoppingToken);
             }
             catch (InvalidRegistrationArgumentsException ex)
             {
@@ -225,7 +225,7 @@ namespace Octopus.Tentacle.Commands
 
             // Every other address takes its thumbprint from the authenticated Octopus API rather than from the probe,
             // so there is nothing here for the operator to vouch for.
-            var certificate = await repository.CertificateConfiguration.GetOctopusCertificate();
+            var certificate = await repository.CertificateConfiguration.GetOctopusCertificate(StoppingToken);
             return certificate.Thumbprint;
         }
 
@@ -294,7 +294,7 @@ namespace Octopus.Tentacle.Commands
 
         async Task ConfirmTentacleCanRegisterWithServerBasedOnItsVersion(IOctopusSystemAsyncRepository repository)
         {
-            var rootDocument = await repository.LoadRootDocument(CancellationToken.None);
+            var rootDocument = await repository.LoadRootDocument(StoppingToken);
             // Eg. Check they're not trying to register a 3.* Tentacle with a 2.* API Server.
             if (string.IsNullOrEmpty(rootDocument.Version))
                 throw new ControlledFailureException("Unable to determine the Octopus Server version.");

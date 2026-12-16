@@ -114,9 +114,9 @@ namespace Octopus.Tentacle.Tests.Commands
             public FakeOctopus()
             {
                 var user = new UserResource();
-                client.ForSystem().Users.GetCurrent().Returns(user);
-                client.ForSystem().Users.GetSpaces(user).Returns(_ => spaces.ToArray());
-                ClientInitializer.CreateClient(Arg.Any<ApiEndpointOptions>(), Arg.Any<System.Net.IWebProxy?>()).Returns(client);
+                client.ForSystem().Users.GetCurrent(Arg.Any<CancellationToken>()).Returns(user);
+                client.ForSystem().Users.GetSpaces(user, Arg.Any<CancellationToken>()).Returns(_ => spaces.ToArray());
+                ClientInitializer.CreateClient(Arg.Any<ApiEndpointOptions>(), Arg.Any<System.Net.IWebProxy?>(), Arg.Any<CancellationToken>()).Returns(client);
             }
 
             public IOctopusClientInitializer ClientInitializer { get; } = Substitute.For<IOctopusClientInitializer>();
@@ -140,8 +140,8 @@ namespace Octopus.Tentacle.Tests.Commands
             public FakeSpace(IOctopusSpaceAsyncRepository repository)
             {
                 this.repository = repository;
-                repository.Machines.FindByThumbprint(Arg.Any<string>()).Returns(c => machines.FindAll(m => ((TentacleEndpointResource)m.Endpoint).Thumbprint == c.Arg<string>()));
-                repository.Workers.FindByThumbprint(Arg.Any<string>()).Returns(c => workers.FindAll(w => ((TentacleEndpointResource)w.Endpoint).Thumbprint == c.Arg<string>()));
+                repository.Machines.FindByThumbprint(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(c => machines.FindAll(m => ((TentacleEndpointResource)m.Endpoint).Thumbprint == c.Arg<string>()));
+                repository.Workers.FindByThumbprint(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(c => workers.FindAll(w => ((TentacleEndpointResource)w.Endpoint).Thumbprint == c.Arg<string>()));
             }
 
             public Octopus.Client.Repositories.Async.IMachineRepository Machines => repository.Machines;

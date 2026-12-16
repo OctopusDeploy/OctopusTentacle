@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using Octopus.Client;
 using Octopus.Client.Model;
@@ -8,13 +9,13 @@ namespace Octopus.Tentacle.Commands.OptionSets
 {
     public class OctopusClientInitializer : IOctopusClientInitializer
     {
-        public async Task<IOctopusAsyncClient> CreateClient(ApiEndpointOptions apiEndpointOptions, IWebProxy? overrideProxy)
-            => await CreateClient(apiEndpointOptions, overrideProxy, false);
+        public async Task<IOctopusAsyncClient> CreateClient(ApiEndpointOptions apiEndpointOptions, IWebProxy? overrideProxy, CancellationToken cancellationToken)
+            => await CreateClient(apiEndpointOptions, overrideProxy, false, cancellationToken);
 
-        public async Task<IOctopusAsyncClient> CreateClient(ApiEndpointOptions apiEndpointOptions, bool useDefaultProxy)
-            => await CreateClient(apiEndpointOptions, null, useDefaultProxy);
+        public async Task<IOctopusAsyncClient> CreateClient(ApiEndpointOptions apiEndpointOptions, bool useDefaultProxy, CancellationToken cancellationToken)
+            => await CreateClient(apiEndpointOptions, null, useDefaultProxy, cancellationToken);
 
-        async Task<IOctopusAsyncClient> CreateClient(ApiEndpointOptions apiEndpointOptions, IWebProxy? overrideProxy, bool useDefaultProxy)
+        async Task<IOctopusAsyncClient> CreateClient(ApiEndpointOptions apiEndpointOptions, IWebProxy? overrideProxy, bool useDefaultProxy, CancellationToken cancellationToken)
         {
             IOctopusAsyncClient? client = null;
             try
@@ -26,13 +27,13 @@ namespace Octopus.Tentacle.Commands.OptionSets
                 var clientOptions = new OctopusClientOptions { AllowDefaultProxy = useDefaultProxy};
 #endif
 
-                client = await OctopusAsyncClient.Create(endpoint, clientOptions).ConfigureAwait(false);
+                client = await OctopusAsyncClient.Create(endpoint, cancellationToken, clientOptions).ConfigureAwait(false);
 
                 if (string.IsNullOrWhiteSpace(apiEndpointOptions.ApiKey) &&
                     string.IsNullOrWhiteSpace(apiEndpointOptions.BearerToken))
                 {
                     await client.Repository.Users
-                        .SignIn(new LoginCommand { Username = apiEndpointOptions.Username, Password = apiEndpointOptions.Password });
+                        .SignIn(new LoginCommand { Username = apiEndpointOptions.Username, Password = apiEndpointOptions.Password }, cancellationToken);
                 }
 
                 return client;
