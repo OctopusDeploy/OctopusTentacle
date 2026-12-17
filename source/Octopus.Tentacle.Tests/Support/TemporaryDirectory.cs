@@ -1,11 +1,12 @@
 ﻿using System;
 using System.IO;
 using System.Reflection;
+using Octopus.Tentacle.CommonTestUtils.Diagnostics;
 using Octopus.Tentacle.Util;
 
 namespace Octopus.Tentacle.Tests.Support
 {
-    class TemporaryDirectory : IDisposable
+    public class TemporaryDirectory : IDisposable
     {
         readonly IOctopusFileSystem fileSystem;
 
