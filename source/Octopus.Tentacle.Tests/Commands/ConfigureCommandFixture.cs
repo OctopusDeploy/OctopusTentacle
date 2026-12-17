@@ -8,7 +8,9 @@ using Octopus.Tentacle.Commands;
 using Octopus.Tentacle.Configuration;
 using Octopus.Tentacle.Configuration.Instances;
 using Octopus.Tentacle.Core.Diagnostics;
+using Octopus.Tentacle.Internals.Options;
 using Octopus.Tentacle.Startup;
+using Octopus.Tentacle.Tests.Support;
 using Octopus.Tentacle.Util;
 
 namespace Octopus.Tentacle.Tests.Commands
@@ -105,8 +107,12 @@ namespace Octopus.Tentacle.Tests.Commands
         [Test]
         public void ShouldSetCommunicationStyleToActiveIfNoListenIsTrue()
         {
-            Start("--noListen=true", "--trust=GHI789");
-            tentacleConfiguration.TrustedOctopusServers.First().CommunicationStyle.Should().Be(CommunicationStyle.TentacleActive);
+            using var tentacle = new TentacleConfigurationBuilder().Build();
+            var command = new ConfigureCommand(new Lazy<IWritableTentacleConfiguration>(() => tentacle.Configuration), new Lazy<IWritableHomeConfiguration>(() => new StubHomeConfiguration()), fileSystem, log, tentacle.Selector, Substitute.For<ILogFileOnlyLogger>());
+
+            command.Start(new[] { "--noListen=true", "--trust=GHI789" }, Substitute.For<ICommandRuntime>(), new OptionSet());
+
+            tentacle.Configuration.TrustedOctopusServers.First().CommunicationStyle.Should().Be(CommunicationStyle.TentacleActive);
         }
     }
 }
