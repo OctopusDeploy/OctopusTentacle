@@ -9,7 +9,6 @@ using Octopus.Tentacle.Startup;
 
 namespace Octopus.Tentacle.Tests.Startup
 {
-    [TestFixture]
     public class StoppingACommandFixture
     {
         [Test]
