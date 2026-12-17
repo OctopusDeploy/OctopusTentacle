@@ -6,9 +6,15 @@ using System.Reflection;
 using Microsoft.Win32.TaskScheduler;
 using Octopus.Tentacle.Configuration;
 using Octopus.Tentacle.Core.Diagnostics;
+#if NET
+using System.Runtime.Versioning;
+#endif
 
 namespace Octopus.Tentacle.Watchdog
 {
+#if NET
+    [SupportedOSPlatform("windows")]
+#endif
     public class Watchdog : IWatchdog
     {
         readonly ISystemLog log;
