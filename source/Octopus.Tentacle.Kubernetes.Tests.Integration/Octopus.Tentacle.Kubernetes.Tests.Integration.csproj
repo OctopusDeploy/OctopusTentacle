@@ -20,7 +20,7 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0"/>
         <PackageReference Include="NUnit" Version="5.0.0" />
         <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
-        <PackageReference Include="Octopus.TestPortForwarder" Version="10.0.2294" />
+        <PackageReference Include="Octopus.TestPortForwarder" Version="10.0.2321" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
         <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
         <PackageReference Include="coverlet.collector" Version="10.1.1">
