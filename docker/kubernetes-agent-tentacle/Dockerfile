@@ -34,46 +34,31 @@ RUN groupadd -g 999 octopus \
 
 EXPOSE 10933
 
-COPY docker/kubernetes-agent-tentacle/scripts/* /scripts/
+COPY --chmod=755 docker/kubernetes-agent-tentacle/scripts/* /scripts/
 COPY --from=bootstraprunnerbuilder bootstrapRunner/bin/* /bootstrapRunner/
-RUN chmod +x /scripts/*.sh
 
 # Copy the architecture detection script from source and make it executable
-COPY docker/kubernetes-agent-tentacle/bootstrapRunner/execute-bootstrapRunner.sh /bootstrapRunner/
-RUN chmod +x /bootstrapRunner/execute-bootstrapRunner.sh
-
-WORKDIR /tmp
+COPY --chmod=755 docker/kubernetes-agent-tentacle/bootstrapRunner/execute-bootstrapRunner.sh /bootstrapRunner/
 
 # Install Tentacle
-COPY _artifacts/docker/tentacle_${BUILD_NUMBER}_${TARGETOS}-${TARGETARCH}${TARGETVARIANT}.deb /tmp/tentacle.deb
-RUN apt-get update  \
-    && apt install ./tentacle.deb curl -y  \
-    && apt-get clean  \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /
-
-# We know this won't reduce the image size at all. It's just to make the filesystem a little tidier.
-RUN rm -rf /tmp/*
-
-# Symlink the Tentacle executable without the capital T
-RUN ln -s /opt/octopus/tentacle/Tentacle /usr/bin/tentacle
-
-# Make the /.dotnet directory so that we can ensure ownership for the
-# certificate store 
-RUN mkdir /.dotnet
-
-# By default, OpenShift uses random UIDs 
-# This introduces support for it as per
-# https://docs.openshift.com/container-platform/4.15/openshift_images/create-images.html#use-uid_create-images
-RUN chgrp -R 0 /opt /usr /.dotnet && \
-    chmod -R g=u /opt /usr /.dotnet
-
-# The same as above, but we shouldn't recursively own /etc, as it would add
-# ownership to system files like /etc/passwd
-# We own /etc/ssl/certs so we can do a rehash
-RUN chgrp 0 /etc /etc/ssl/certs && \
-    chmod g=u /etc /etc/ssl/certs
+RUN --mount=type=bind,source=_artifacts/docker/tentacle_${BUILD_NUMBER}_${TARGETOS}-${TARGETARCH}${TARGETVARIANT}.deb,target=/tmp/tentacle.deb \
+    groupadd ... && useradd ... \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends /tmp/tentacle.deb curl \
+    # Symlink the Tentacle executable without the capital T
+    && ln -s /opt/octopus/tentacle/Tentacle /usr/bin/tentacle \
+    # Make the /.dotnet directory so that we can ensure ownership for the
+    # certificate store 
+    && mkdir /.dotnet \
+    # By default, OpenShift uses random UIDs 
+    # This introduces support for it as per
+    # https://docs.openshift.com/container-platform/4.15/openshift_images/create-images.html#use-uid_create-images
+    && chgrp -R 0 /opt/octopus /.dotnet && chmod -R g=u /opt/octopus /.dotnet \
+    # The same as above, but we shouldn't recursively own /etc, as it would add
+    # ownership to system files like /etc/passwd
+    # We own /etc/ssl/certs so we can do a rehash
+    && chgrp 0 /etc /etc/ssl/certs && chmod g=u /etc /etc/ssl/certs \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
 
 ENV BOOTSTRAPRUNNEREXECUTABLEDIRECTORY=/bootstrapRunner/
 ENV OCTOPUS_RUNNING_IN_CONTAINER=Y

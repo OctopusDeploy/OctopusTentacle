@@ -7,7 +7,7 @@ using Nuke.Common.Tools.Docker;
 partial class Build
 {
     // Ubuntu 24.04 (Noble)
-    const string KubernetesTentacleContainerRuntimeDepsTag = "10.0-noble-chiseled@sha256:60f122b04983d628ade272415da828786a987d929162c9e73c7e7baf6a8c2871";
+    const string KubernetesTentacleContainerRuntimeDepsTag = "10.0-noble@sha256:ab9c4d291fcbc3f644254386d417e41e7a49f84f0c8ea44df75fce346709245b";
     
     [PublicAPI]
     Target BuildAndPushKubernetesTentacleContainerImage => _ => _
