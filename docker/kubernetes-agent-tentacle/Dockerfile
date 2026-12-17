@@ -1,5 +1,3 @@
-ARG RuntimeDepsTag
-
 FROM --platform=$BUILDPLATFORM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS bootstraprunnerbuilder
 
 ARG TARGETARCH
@@ -17,7 +15,7 @@ RUN for arch in $architectures; do \
         GOOS=linux GOARCH=$arch go build -ldflags "-s -w" -o "bin/bootstrapRunner-linux-$arch"; \
     done
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:$RuntimeDepsTag
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble@sha256:ab9c4d291fcbc3f644254386d417e41e7a49f84f0c8ea44df75fce346709245b
 
 ARG BUILD_NUMBER
 ARG BUILD_DATE

@@ -6,15 +6,12 @@ using Nuke.Common.Tools.Docker;
 
 partial class Build
 {
-    // Ubuntu 24.04 (Noble)
-    const string KubernetesTentacleContainerRuntimeDepsTag = "10.0-noble@sha256:ab9c4d291fcbc3f644254386d417e41e7a49f84f0c8ea44df75fce346709245b";
-    
     [PublicAPI]
     Target BuildAndPushKubernetesTentacleContainerImage => _ => _
         .Description("Builds and pushes the kubernetes tentacle multi-arch container image")
         .Executes(() =>
         {
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: true, load: false, KubernetesTentacleContainerRuntimeDepsTag, "docker.packages.octopushq.com");
+            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: true, load: false, "docker.packages.octopushq.com");
         });
 
     [PublicAPI]
@@ -24,7 +21,7 @@ partial class Build
         .DependsOn(PackDebianPackage)
         .Executes(() =>
         {
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: false, load: true, KubernetesTentacleContainerRuntimeDepsTag);
+            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: false, load: true);
         });
 
     [PublicAPI]
@@ -38,10 +35,10 @@ partial class Build
             const int port = 32000;
             var hostPort = $"{host}:{port}";
 
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: true, load: false, KubernetesTentacleContainerRuntimeDepsTag, host: hostPort);
+            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: true, load: false,  host: hostPort);
         });
 
-    void BuildAndPushOrLoadKubernetesTentacleContainerImage(bool push, bool load, string runtimeDepsImageTag, string? host = null, string? tagSuffix = null)
+    void BuildAndPushOrLoadKubernetesTentacleContainerImage(bool push, bool load,  string? host = null, string? tagSuffix = null)
     {
         var hostPrefix = host is not null ? $"{host}/" : string.Empty;
         DockerTasks.DockerBuildxBuild(settings =>
@@ -59,7 +56,7 @@ partial class Build
             }
 
             settings = settings
-                .AddBuildArg($"BUILD_NUMBER={FullSemVer}", $"BUILD_DATE={DateTime.UtcNow:O}", $"RuntimeDepsTag={runtimeDepsImageTag}")
+                .AddBuildArg($"BUILD_NUMBER={FullSemVer}", $"BUILD_DATE={DateTime.UtcNow:O}")
                 .SetPlatform(DockerPlatform)
                 .SetTag(tag)
                 .SetFile(dockerfile)
