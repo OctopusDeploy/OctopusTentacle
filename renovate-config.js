@@ -110,6 +110,18 @@ module.exports = {
       ],
     },
     {
+      // MaterialDesignThemes 5 removed ComboBox classic mode, renamed theme brushes and replaced
+      // MaterialDesignTheme.Defaults.xaml. Tentacle Manager's custom ComboBox template and styles are built on v4,
+      // so stay on v4 until we decide to migrate them.
+      matchPackageNames: ['MaterialDesignThemes'],
+      allowedVersions: '<5',
+    },
+    {
+      // MaterialDesignColors 3 shipped alongside MaterialDesignThemes 5. MaterialDesignThemes 4 depends on 2.x.
+      matchPackageNames: ['MaterialDesignColors'],
+      allowedVersions: '<3',
+    },
+    {
       // NLog.Targets.ConcurrentFile is the NLog 5 FileTarget, released in step with NLog and depending on the same version.
       groupName: 'NLog',
       matchPackageNames: ['NLog', 'NLog.Targets.ConcurrentFile'],
