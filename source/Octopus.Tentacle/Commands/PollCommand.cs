@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halibut;
 using Octopus.Client;
@@ -116,7 +117,7 @@ namespace Octopus.Tentacle.Commands
 
             log.Info($"Configuring Tentacle to poll the server at {api.ServerUri}");
 
-            using var client = await octopusClientInitializer.CreateClient(api, proxyOverride);
+            using var client = await octopusClientInitializer.CreateClient(api, proxyOverride, StoppingToken);
 
             var repository = new OctopusAsyncRepository(client);
 
@@ -171,7 +172,7 @@ namespace Octopus.Tentacle.Commands
 
             // Every other address takes its thumbprint from the authenticated Octopus API rather than from the probe,
             // so there is nothing here for the operator to vouch for.
-            return (await repository.CertificateConfiguration.GetOctopusCertificate()).Thumbprint;
+            return (await repository.CertificateConfiguration.GetOctopusCertificate(StoppingToken)).Thumbprint;
         }
 
         Uri GetAddress()

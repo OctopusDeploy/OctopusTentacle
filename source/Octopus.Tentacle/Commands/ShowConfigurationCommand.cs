@@ -119,11 +119,11 @@ namespace Octopus.Tentacle.Commands
             var proxyOverride = proxyConfig.ParseToWebProxy(tentacleConfiguration.Value.PollingProxyConfiguration);
             try
             {
-                using (var client = await octopusClientInitializer.CreateClient(apiEndpointOptions, proxyOverride))
+                using (var client = await octopusClientInitializer.CreateClient(apiEndpointOptions, proxyOverride, StoppingToken))
                 {
-                    var repository = await spaceRepositoryFactory.CreateSpaceRepository(client, spaceName);
-                    var matchingMachines = (await repository.Machines.FindByThumbprint(tentacleConfiguration.Value.TentacleCertificate.Thumbprint)).Cast<MachineBasedResource>().ToArray();
-                    var matchingWorkers = (await repository.Workers.FindByThumbprint(tentacleConfiguration.Value.TentacleCertificate.Thumbprint)).Cast<MachineBasedResource>().ToArray();
+                    var repository = await spaceRepositoryFactory.CreateSpaceRepository(client, spaceName, StoppingToken);
+                    var matchingMachines = (await repository.Machines.FindByThumbprint(tentacleConfiguration.Value.TentacleCertificate.Thumbprint, StoppingToken)).Cast<MachineBasedResource>().ToArray();
+                    var matchingWorkers = (await repository.Workers.FindByThumbprint(tentacleConfiguration.Value.TentacleCertificate.Thumbprint, StoppingToken)).Cast<MachineBasedResource>().ToArray();
 
                     var matches = matchingMachines.Concat(matchingWorkers).ToList();
                     switch (matches.Count)
@@ -159,12 +159,12 @@ namespace Octopus.Tentacle.Commands
 
         async Task CollectionServerSideConfigurationFromMachine(ShowConfigurationOutput output, IOctopusSpaceAsyncRepository repository, MachineResource machine)
         {
-            var environments = await repository.Environments.FindAll(CancellationToken.None);
+            var environments = await repository.Environments.FindAll(StoppingToken);
             output.Add("Tentacle.Environments", environments.Where(x => machine.EnvironmentIds.Contains(x.Id)).Select(x => new { x.Id, x.Name }));
 
             if (await repository.HasLink("Tenants"))
             {
-                var tenants = await repository.Tenants.FindAll(CancellationToken.None);
+                var tenants = await repository.Tenants.FindAll(StoppingToken);
                 output.Add("Tentacle.Tenants", tenants.Where(x => machine.TenantIds.Contains(x.Id)).Select(x => new { x.Id, x.Name }));
                 output.Add("Tentacle.TenantTags", machine.TenantTags);
             }
@@ -172,7 +172,7 @@ namespace Octopus.Tentacle.Commands
             output.Add("Tentacle.Roles", machine.Roles);
             if (machine.MachinePolicyId != null)
             {
-                var machinePolicy = await repository.MachinePolicies.Get(machine.MachinePolicyId, CancellationToken.None);
+                var machinePolicy = await repository.MachinePolicies.Get(machine.MachinePolicyId, StoppingToken);
                 output.Add("Tentacle.MachinePolicy", new { machinePolicy.Id, machinePolicy.Name });
             }
 
@@ -185,12 +185,12 @@ namespace Octopus.Tentacle.Commands
 
         async Task CollectionServerSideConfigurationFromWorker(ShowConfigurationOutput output, IOctopusSpaceAsyncRepository repository, WorkerResource machine)
         {
-            var workerPools = await repository.WorkerPools.FindAll(CancellationToken.None);
+            var workerPools = await repository.WorkerPools.FindAll(StoppingToken);
             output.Add("Tentacle.WorkerPools", workerPools.Where(x => machine.WorkerPoolIds.Contains(x.Id)).Select(x => new { x.Id, x.Name }));
 
             if (machine.MachinePolicyId != null)
             {
-                var machinePolicy = await repository.MachinePolicies.Get(machine.MachinePolicyId, CancellationToken.None);
+                var machinePolicy = await repository.MachinePolicies.Get(machine.MachinePolicyId, StoppingToken);
                 output.Add("Tentacle.MachinePolicy", new { machinePolicy.Id, machinePolicy.Name });
             }
 

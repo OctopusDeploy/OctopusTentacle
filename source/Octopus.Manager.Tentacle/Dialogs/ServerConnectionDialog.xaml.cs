@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -35,7 +36,7 @@ namespace Octopus.Manager.Tentacle.Dialogs
             Loaded += async (a, e) =>
             {
                 viewModel.ContributeSensitiveValues(logger);
-                await viewModel.VerifyCredentials(logger);
+                await viewModel.VerifyCredentials(logger, CancellationToken.None);
                 if (viewModel.HaveCredentialsBeenVerified)
                 {
                     setProgressBarToStatus(false, true);

@@ -59,7 +59,7 @@ public class FakeOctopusServerContractTests
         };
         SetEndpoint(operation, communicationStyle);
 
-        var machine = await RegisterTwice(server, () => operation.ExecuteAsync(spaceRepository));
+        var machine = await RegisterTwice(server, () => operation.ExecuteAsync(spaceRepository, CancellationToken.None));
 
         machine.IsWorker.Should().BeFalse();
         machine.Authentication.Should().Be("api key " + ApiKey);
@@ -92,7 +92,7 @@ public class FakeOctopusServerContractTests
         };
         SetEndpoint(operation, communicationStyle);
 
-        var worker = await RegisterTwice(server, () => operation.ExecuteAsync(spaceRepository));
+        var worker = await RegisterTwice(server, () => operation.ExecuteAsync(spaceRepository, CancellationToken.None));
 
         worker.IsWorker.Should().BeTrue();
         worker.WorkerPoolIds.Should().Equal(FakeOctopusServer.DefaultWorkerPoolId);
@@ -126,7 +126,7 @@ public class FakeOctopusServerContractTests
         };
         SetEndpoint(operation, CommunicationStyle.TentaclePassive);
 
-        var machine = await RegisterTwice(server, () => operation.ExecuteAsync(spaceRepository));
+        var machine = await RegisterTwice(server, () => operation.ExecuteAsync(spaceRepository, CancellationToken.None));
 
         machine.Authentication.Should().Be(expected);
     }
@@ -140,12 +140,12 @@ public class FakeOctopusServerContractTests
         switch (authentication)
         {
             case Authentication.ApiKey:
-                return await OctopusAsyncClient.Create(OctopusServerEndpoint.CreateWithApiKey(url, ApiKey));
+                return await OctopusAsyncClient.Create(OctopusServerEndpoint.CreateWithApiKey(url, ApiKey), CancellationToken.None);
             case Authentication.BearerToken:
-                return await OctopusAsyncClient.Create(OctopusServerEndpoint.CreateWithBearerToken(url, BearerToken));
+                return await OctopusAsyncClient.Create(OctopusServerEndpoint.CreateWithBearerToken(url, BearerToken), CancellationToken.None);
             default:
-                var client = await OctopusAsyncClient.Create(new OctopusServerEndpoint(url));
-                await client.Repository.Users.SignIn(new LoginCommand { Username = Username, Password = Password });
+                var client = await OctopusAsyncClient.Create(new OctopusServerEndpoint(url), CancellationToken.None);
+                await client.Repository.Users.SignIn(new LoginCommand { Username = Username, Password = Password }, CancellationToken.None);
                 return client;
         }
     }
@@ -156,10 +156,10 @@ public class FakeOctopusServerContractTests
         var rootDocument = await client.ForSystem().LoadRootDocument(CancellationToken.None);
         rootDocument.Version.Should().Be(FakeOctopusServer.ServerVersion);
 
-        var certificate = await client.ForSystem().CertificateConfiguration.GetOctopusCertificate();
+        var certificate = await client.ForSystem().CertificateConfiguration.GetOctopusCertificate(CancellationToken.None);
         certificate.Thumbprint.Should().Be(TestCertificates.ServerPublicThumbprint);
 
-        return await new SpaceRepositoryFactory().CreateSpaceRepository(client, FakeOctopusServerBuilder.SpaceName);
+        return await new SpaceRepositoryFactory().CreateSpaceRepository(client, FakeOctopusServerBuilder.SpaceName, CancellationToken.None);
     }
 
     static void SetEndpoint(RegisterMachineOperationBase operation, CommunicationStyle communicationStyle)

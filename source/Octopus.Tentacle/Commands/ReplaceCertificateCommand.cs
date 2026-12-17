@@ -62,8 +62,8 @@ namespace Octopus.Tentacle.Commands
                 throw new ControlledFailureException("This Tentacle has no certificate thumbprint in its configuration, so its registrations in Octopus cannot be found.");
             }
 
-            using var client = await octopusClientInitializer.CreateClient(api, proxyConfig.ParseToWebProxy(config.PollingProxyConfiguration));
-            var registrations = await FindRegistrations(client, oldThumbprint!);
+            using var client = await octopusClientInitializer.CreateClient(api, proxyConfig.ParseToWebProxy(config.PollingProxyConfiguration), StoppingToken);
+            var registrations = await FindRegistrations(client, oldThumbprint!, StoppingToken);
             if (registrations.Count == 0)
             {
                 throw new ControlledFailureException($"No deployment target or worker with thumbprint {oldThumbprint} was found in any space this API key can access.");
@@ -79,24 +79,24 @@ namespace Octopus.Tentacle.Commands
             foreach (var (repository, machine) in registrations)
             {
                 ((TentacleEndpointResource)machine.Endpoint).Thumbprint = config.TentacleCertificateThumbprint;
-                await Modify(repository, machine);
+                await Modify(repository, machine, StoppingToken);
                 log.Info($"Updated '{machine.Name}' ({machine.Id}) in Octopus to trust the new certificate");
             }
 
             VoteForRestart();
         }
 
-        static async Task<List<(IOctopusSpaceAsyncRepository Repository, MachineBasedResource Machine)>> FindRegistrations(IOctopusAsyncClient client, string thumbprint)
+        static async Task<List<(IOctopusSpaceAsyncRepository Repository, MachineBasedResource Machine)>> FindRegistrations(IOctopusAsyncClient client, string thumbprint, CancellationToken cancellationToken)
         {
             var users = client.ForSystem().Users;
-            var spaces = await users.GetSpaces(await users.GetCurrent());
+            var spaces = await users.GetSpaces(await users.GetCurrent(cancellationToken), cancellationToken);
 
             var registrations = new List<(IOctopusSpaceAsyncRepository, MachineBasedResource)>();
             foreach (var space in spaces)
             {
                 var repository = client.ForSpace(space);
-                var machines = (await repository.Machines.FindByThumbprint(thumbprint)).Cast<MachineBasedResource>()
-                    .Concat(await repository.Workers.FindByThumbprint(thumbprint))
+                var machines = (await repository.Machines.FindByThumbprint(thumbprint, cancellationToken)).Cast<MachineBasedResource>()
+                    .Concat(await repository.Workers.FindByThumbprint(thumbprint, cancellationToken))
                     .Where(m => m.Endpoint is ListeningTentacleEndpointResource or PollingTentacleEndpointResource);
                 registrations.AddRange(machines.Select(m => (repository, m)));
             }
@@ -104,9 +104,9 @@ namespace Octopus.Tentacle.Commands
             return registrations;
         }
 
-        static Task Modify(IOctopusSpaceAsyncRepository repository, MachineBasedResource machine)
+        static Task Modify(IOctopusSpaceAsyncRepository repository, MachineBasedResource machine, CancellationToken cancellationToken)
             => machine is WorkerResource worker
-                ? repository.Workers.Modify(worker, CancellationToken.None)
-                : repository.Machines.Modify((MachineResource)machine, CancellationToken.None);
+                ? repository.Workers.Modify(worker, cancellationToken)
+                : repository.Machines.Modify((MachineResource)machine, cancellationToken);
     }
 }

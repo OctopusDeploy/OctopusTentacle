@@ -46,7 +46,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-		<PackageReference Include="Octopus.Client" Version="22.3.2857" />
+		<PackageReference Include="Octopus.Client" Version="30.1.3065" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Autofac" Version="9.3.5" />

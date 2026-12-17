@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Octopus.Tentacle.Internals.Options;
 
 namespace Octopus.Tentacle.Startup
@@ -16,6 +17,7 @@ namespace Octopus.Tentacle.Startup
 
         readonly List<ICommandOptions> optionSets = new List<ICommandOptions>();
         ICommandRuntime? runtime;
+        readonly CancellationTokenSource stoppingTokenSource = new CancellationTokenSource();
 
         public virtual bool SuppressConsoleLogging => false;
         public virtual bool CanRunAsService => false;
@@ -31,6 +33,12 @@ namespace Octopus.Tentacle.Startup
                 return runtime;
             }
         }
+
+        /// <summary>
+        /// Cancelled when the command is asked to stop, for example by Ctrl+C or SIGTERM.
+        /// Pass it to any long-running or remote call the command makes.
+        /// </summary>
+        protected CancellationToken StoppingToken => stoppingTokenSource.Token;
 
         protected TOptionSet AddOptionSet<TOptionSet>(TOptionSet commandOptions)
             where TOptionSet : class, ICommandOptions
@@ -76,7 +84,15 @@ namespace Octopus.Tentacle.Startup
             LogFileOnlyLogger.Info($"==== {GetType().Name} ====");
             LogFileOnlyLogger.Info($"CommandLine: {string.Join(" ", Environment.GetCommandLineArgs())}");
 
-            Start();
+            try
+            {
+                Start();
+            }
+            catch (OperationCanceledException ex) when (StoppingToken.IsCancellationRequested)
+            {
+                throw new ControlledFailureException("The command was stopped before it completed.", ex);
+            }
+
             Completed();
         }
 
@@ -101,7 +117,14 @@ namespace Octopus.Tentacle.Startup
 
         void ICommand.Stop()
         {
-            Stop();
+            try
+            {
+                stoppingTokenSource.Cancel();
+            }
+            finally
+            {
+                Stop();
+            }
         }
     }
 }

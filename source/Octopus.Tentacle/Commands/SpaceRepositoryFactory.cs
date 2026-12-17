@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Octopus.Client;
 using Octopus.Client.Model;
@@ -8,12 +9,12 @@ namespace Octopus.Tentacle.Commands
 {
     public interface ISpaceRepositoryFactory
     {
-        Task<IOctopusSpaceAsyncRepository> CreateSpaceRepository(IOctopusAsyncClient client, [CanBeNull]string spaceName);
+        Task<IOctopusSpaceAsyncRepository> CreateSpaceRepository(IOctopusAsyncClient client, [CanBeNull]string spaceName, CancellationToken cancellationToken);
     }
 
     public class SpaceRepositoryFactory : ISpaceRepositoryFactory
     {
-        public async Task<IOctopusSpaceAsyncRepository> CreateSpaceRepository(IOctopusAsyncClient client, [CanBeNull]string spaceName)
+        public async Task<IOctopusSpaceAsyncRepository> CreateSpaceRepository(IOctopusAsyncClient client, [CanBeNull]string spaceName, CancellationToken cancellationToken)
         {
             if (!string.IsNullOrEmpty(spaceName))
             {
@@ -53,8 +54,8 @@ namespace Octopus.Tentacle.Commands
             async Task<SpaceResource[]> FetchUserSpaces()
             {
                 var userRepository = client.ForSystem().Users;
-                var currentUser = await userRepository.GetCurrent();
-                return await userRepository.GetSpaces(currentUser);
+                var currentUser = await userRepository.GetCurrent(cancellationToken);
+                return await userRepository.GetSpaces(currentUser, cancellationToken);
             }
         }
 

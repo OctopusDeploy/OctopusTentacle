@@ -57,9 +57,9 @@ namespace Octopus.Tentacle.Commands
         {
             //if we are on a polling tentacle with a polling proxy set up, use the api through that proxy
             var proxyOverride = proxyConfig.ParseToWebProxy(configuration.Value.PollingProxyConfiguration);
-            using (var client = await octopusClientInitializer.CreateClient(api, proxyOverride))
+            using (var client = await octopusClientInitializer.CreateClient(api, proxyOverride, StoppingToken))
             {
-                var spaceRepository = await spaceRepositoryFactory.CreateSpaceRepository(client, spaceName);
+                var spaceRepository = await spaceRepositoryFactory.CreateSpaceRepository(client, spaceName, StoppingToken);
                 await Deregister(spaceRepository);
             }
         }
@@ -71,7 +71,7 @@ namespace Octopus.Tentacle.Commands
                 throw new ControlledFailureException("This Tentacle does not have a thumbprint. The Tentacle must have a thumbprint in order to deregister it.");
             }
             // 1. do the machine count/allowMultiple checks
-            var matchingMachines = await repository.Machines.FindByThumbprint(configuration.Value.TentacleCertificate.Thumbprint);
+            var matchingMachines = await repository.Machines.FindByThumbprint(configuration.Value.TentacleCertificate.Thumbprint, StoppingToken);
 
             if (matchingMachines.Count == 0)
                 throw new ControlledFailureException("No machine was found matching this Tentacle's thumbprint.");
@@ -83,10 +83,10 @@ namespace Octopus.Tentacle.Commands
             foreach (var machineResource in matchingMachines)
             {
                 log.Info($"Deleting machine '{machineResource.Name}' from the Octopus Server...");
-                await repository.Machines.Delete(machineResource, CancellationToken.None);
+                await repository.Machines.Delete(machineResource, StoppingToken);
             }
 
-            var certificate = await repository.Certificates.GetOctopusCertificate();
+            var certificate = await repository.Certificates.GetOctopusCertificate(StoppingToken);
 
             var instanceArg = selector.Current.InstanceName == null ? "" : $" --instance {selector.Current.InstanceName}";
             var executable = PlatformDetection.IsRunningOnWindows ? "Tentacle.exe" : "Tentacle";
