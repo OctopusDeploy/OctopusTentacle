@@ -21,7 +21,6 @@ using static Nuke.Common.Tools.DotNet.DotNetTasks;
 
 partial class Build
 {
-    const string KubernetesTentacleContainerRuntimeDepsTag = "10.0";
 
     //We don't sign linux packages when building locally
     readonly bool SignLinuxPackages = !IsLocalBuild;
@@ -171,49 +170,6 @@ partial class Build
     Target PackDebianPackage => _ => _
         .Description("TODO: Move .deb creation into this task")
         .DependsOn(PackLinuxPackagesLegacy);
-
-    [PublicAPI]
-    Target BuildAndPushKubernetesTentacleContainerImage => _ => _
-        .Description("Builds and pushes the kubernetes tentacle multi-arch container image")
-        .Executes(() =>
-        {
-            //Debian 12
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: true, load: false, KubernetesTentacleContainerRuntimeDepsTag, "docker.packages.octopushq.com");
-        });
-
-    [PublicAPI]
-    Target BuildAndLoadLocallyKubernetesTentacleContainerImage => _ => _
-        .Description("Builds and loads locally the kubernetes tentacle multi-arch container image")
-        .OnlyWhenStatic(() => IsLocalBuild)
-        .DependsOn(PackDebianPackage)
-        .Executes(() =>
-        {
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: false, load: true, KubernetesTentacleContainerRuntimeDepsTag);
-        });
-
-    [PublicAPI]
-    Target BuildAndPushForMicrok8sKubernetesTentacleContainerImage => _ => _
-        .Description("Builds and loads into microk8s the kubernetes tentacle multi-arch container image")
-        .OnlyWhenStatic(() => IsLocalBuild)
-        .DependsOn(PackDebianPackage)
-        .Executes(() =>
-        {
-            var host = GetMicrok8sIpAddress();
-            const int port = 32000;
-            var hostPort = $"{host}:{port}";
-
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: true, load: false, KubernetesTentacleContainerRuntimeDepsTag, host: hostPort);
-        });
-
-    [PublicAPI]
-    Target BuildAndLoadLocalDebugKubernetesTentacleContainerImage => _ => _
-        .Description("Builds and loads locally the kubernetes tentacle multi-arch container image")
-        .OnlyWhenStatic(() => IsLocalBuild)
-        .DependsOn(PackDebianPackage)
-        .Executes(() =>
-        {
-            BuildAndPushOrLoadKubernetesTentacleContainerImage(push: false, load: true, KubernetesTentacleContainerRuntimeDepsTag, includeDebugger: true);
-        });
 
     [PublicAPI]
     Target BuildAndPushLinuxTentacleContainerImage => _ => _
@@ -750,50 +706,6 @@ partial class Build
             ArchiveFileName(framework, runtimeId, "tar.gz"));
     }
 
-    void BuildAndPushOrLoadKubernetesTentacleContainerImage(bool push, bool load, string runtimeDepsImageTag, string? host = null, bool includeDebugger = false, string? tagSuffix = null)
-    {
-        var hostPrefix = host is not null ? $"{host}/" : string.Empty;
-        DockerTasks.DockerBuildxBuild(settings =>
-        {
-            if (includeDebugger && DockerPlatform.Contains(','))
-                throw new InvalidOperationException("Only a single DockerPlatform can be defined when build the docker image with the debugger");
-
-            if (DockerBuildxBuilder is not null)
-                settings = settings.SetBuilder(DockerBuildxBuilder);
-
-            var dockerfile = !includeDebugger
-                ? "./docker/kubernetes-agent-tentacle/Dockerfile"
-                : "./docker/kubernetes-agent-tentacle/dev/Dockerfile";
-
-            var tag = $"{hostPrefix}octopusdeploy/kubernetes-agent-tentacle:{FullSemVer}";
-
-            if (!string.IsNullOrEmpty(tagSuffix))
-            {
-                tag += $"-{tagSuffix}";
-            }
-
-            if (includeDebugger)
-                tag += "-debug";
-
-            settings = settings
-                .AddBuildArg($"BUILD_NUMBER={FullSemVer}", $"BUILD_DATE={DateTime.UtcNow:O}", $"RuntimeDepsTag={runtimeDepsImageTag}")
-                .SetPlatform(DockerPlatform)
-                .SetTag(tag)
-                .SetFile(dockerfile)
-                .SetPath(RootDirectory)
-                .SetPush(push)
-                .SetLoad(load);
-
-            if (includeDebugger)
-            {
-                var debuggerArch = DockerPlatform.Replace("/", "-").Replace("amd", "x");
-                settings = settings.AddBuildArg($"DEBUGGER_ARCH={debuggerArch}");
-            }
-
-            return settings;
-        });
-    }
-
     void BuildLinuxTentacleContainerImage(bool push, string platform)
     {
         const string repository = "docker.packages.octopushq.com/octopusdeploy/tentacle";
@@ -854,13 +766,6 @@ partial class Build
         dockerDir.CreateDirectory();
 
         packageFilePath.Copy(dockerDir / $"tentacle_{FullSemVer}_linux-{dockerArch}.deb");
-    }
-
-    string GetMicrok8sIpAddress()
-    {
-        var microk8sInfoOutput = Multipass.Invoke("info microk8s-vm --format json");
-        var microk8sIp = microk8sInfoOutput.StdToJson()["info"]?["microk8s-vm"]?["ipv4"]?[0]?.ToString() ?? "localhost";
-        return microk8sIp;
     }
 
     static IReadOnlyDictionary<string, (string deb, string docker)> DebDockerMap { get; } = new Dictionary<string, (string deb, string docker)>
