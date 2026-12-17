@@ -1,28 +1,42 @@
-# Derived from https://github.com/OctopusDeploy/OctopusDeploy/blob/main/.github/workflows/portal-update-pull-request-automation.yml
+# Derived from https://github.com/OctopusDeploy/OctopusDeploy/blob/main/.github/workflows/automerge-pull-request-automation.yml
 
-name: "Approve Renovate Pull Request"
+name: "Auto-approve and auto-merge Renovate Pull Requests"
 
 on:
   pull_request:
     branches: [main]
+    # Renovate adds labels after it opens a PR, so `labeled` is the event that usually sees the automerge label.
+    # `synchronize` covers Renovate rebasing a PR, in case the push dismissed the approval.
+    types: [opened, reopened, labeled, synchronize]
 
-# Increase the access for the GITHUB_TOKEN
 permissions:
-  # This Allows the GITHUB_TOKEN to approve pull requests
+  # Lets the GITHUB_TOKEN approve pull requests
   pull-requests: write
-  # This Allows the GITHUB_TOKEN to auto merge pull requests
-  contents: write
+  contents: read
 
 env:
-  PR_URL: ${{github.event.pull_request.html_url}}
-  # By default, GitHub Actions workflows triggered by renovate get a GITHUB_TOKEN with read-only permissions.
-  GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+  PR_URL: ${{ github.event.pull_request.html_url }}
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
-  approve_renovate_pull_requests:
+  approve-pr-renovate:
     runs-on: ubuntu-latest
-    name: Approve renovate pull request
-    if: ${{ (github.actor == 'Octobob') && (contains(github.head_ref, 'renovate')) }}
+    # Only Renovate's own pushes and labels trigger this. A person pushing to or labelling a Renovate branch doesn't.
+    # The automerge label comes from the packageRules in renovate-config.js.
+    if: ${{ github.actor == 'team-leviathan-bot' && startsWith(github.head_ref, 'renovate-dotnet/') && contains(github.event.pull_request.labels.*.name, 'automerge') }}
     steps:
-      - name: Approve a renovate created PR
-        run: gh pr review --approve "$PR_URL"
+      - name: Approve renovate PR
+        run: |
+          if [ "$(gh pr view "$PR_URL" --json reviewDecision --jq .reviewDecision)" = "APPROVED" ]; then
+            echo "Already approved"
+          else
+            gh pr review --approve "$PR_URL"
+          fi
+
+        # Merge with the bot's token instead of the GITHUB_TOKEN. GitHub doesn't trigger workflows from actions taken
+        # with the GITHUB_TOKEN, so merging with it wouldn't fire the workflows that run when main changes.
+        # --auto waits for the required checks (the TeamCity build) to pass before merging.
+      - name: Auto-merge renovate PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.LEVIATHAN_RENOVATE_GITHUB_TOKEN }}
+        run: gh pr merge --squash --auto "$PR_URL"
