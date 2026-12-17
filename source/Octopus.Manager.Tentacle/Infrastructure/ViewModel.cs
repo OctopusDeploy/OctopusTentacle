@@ -56,7 +56,7 @@ namespace Octopus.Manager.Tentacle.Infrastructure
         {
             if (Validator != null)
             {
-                var validationResult = Validator.Validate(new ValidationContext(this, new PropertyChain(), new RulesetValidatorSelector(activeRuleSets.ToArray())));
+                var validationResult = Validator.Validate(new ValidationContext<object>(this, new PropertyChain(), new RulesetValidatorSelector(activeRuleSets.ToArray())));
 
                 var errorsByProperty = validationResult.Errors.GroupBy(g => g.PropertyName);
                 errors.Clear();

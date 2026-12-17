@@ -841,7 +841,7 @@ namespace Octopus.Manager.Tentacle.TentacleConfiguration.SetupWizard
             {
                 validator.RuleFor(m => m.OctopusServerUrl).Must(BeAValidUrl).WithMessage("Please enter a valid Octopus Server URL");
                 validator.RuleFor(m => m.ServerCommsPort).Matches("^[0-9]+$").WithMessage("Please enter a TCP port for Tentacle to communicate with the Octopus Server");
-                validator.RuleFor(m => m.ApiKey).Cascade(CascadeMode.StopOnFirstFailure).NotEmpty().WithMessage("Please enter your API key").When(t => t.AuthMode == AuthMode.APIKey)
+                validator.RuleFor(m => m.ApiKey).Cascade(CascadeMode.Stop).NotEmpty().WithMessage("Please enter your API key").When(t => t.AuthMode == AuthMode.APIKey)
                     .Must(s => s.StartsWith("API-")).WithMessage("The API key you provided doesn't start with \"API-\" as expected. It's possible you've copied the wrong thing from the Octopus Portal.").When(t => t.AuthMode == AuthMode.APIKey);
                 validator.RuleFor(m => m.Username).NotEmpty().WithMessage("Please enter your username").When(t => t.AuthMode == AuthMode.UsernamePassword);
                 validator.RuleFor(m => m.Password).NotEmpty().WithMessage("Please enter your password").When(t => t.AuthMode == AuthMode.UsernamePassword);
