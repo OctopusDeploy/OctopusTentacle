@@ -23,13 +23,6 @@ ARG TARGETARCH
 ARG TARGETOS
 ARG TARGETVARIANT
 
-RUN groupadd -g 999 octopus \
-    && useradd -m -u 999 -g octopus octopus \
-    && mkdir -p -m 0700 /run/user/999 \
-    && chown octopus:octopus /run/user/999 \
-    && echo 'octopus:265536:65536' >> /etc/subuid \
-    && echo 'octopus:265536:65536' >> /etc/subgid
-
 EXPOSE 10933
 
 COPY --chmod=755 docker/kubernetes-agent-tentacle/scripts/* /scripts/
@@ -40,7 +33,12 @@ COPY --chmod=755 docker/kubernetes-agent-tentacle/bootstrapRunner/execute-bootst
 
 # Install Tentacle
 RUN --mount=type=bind,source=_artifacts/docker/tentacle_${BUILD_NUMBER}_${TARGETOS}-${TARGETARCH}${TARGETVARIANT}.deb,target=/tmp/tentacle.deb \
-    groupadd ... && useradd ... \
+    && groupadd -g 999 octopus \
+    && useradd -m -u 999 -g octopus octopus \
+    && mkdir -p -m 0700 /run/user/999 \
+    && chown octopus:octopus /run/user/999 \
+    && echo 'octopus:265536:65536' >> /etc/subuid \
+    && echo 'octopus:265536:65536' >> /etc/subgid \
     && apt-get update \
     && apt-get install -y --no-install-recommends /tmp/tentacle.deb curl \
     # Symlink the Tentacle executable without the capital T
