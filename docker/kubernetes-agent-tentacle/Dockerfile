@@ -33,7 +33,7 @@ COPY --chmod=755 docker/kubernetes-agent-tentacle/bootstrapRunner/execute-bootst
 
 # Install Tentacle
 RUN --mount=type=bind,source=_artifacts/docker/tentacle_${BUILD_NUMBER}_${TARGETOS}-${TARGETARCH}${TARGETVARIANT}.deb,target=/tmp/tentacle.deb \
-    && groupadd -g 999 octopus \
+    groupadd -g 999 octopus \
     && useradd -m -u 999 -g octopus octopus \
     && mkdir -p -m 0700 /run/user/999 \
     && chown octopus:octopus /run/user/999 \
