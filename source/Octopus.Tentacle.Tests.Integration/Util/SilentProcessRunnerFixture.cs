@@ -401,13 +401,17 @@ while ((Get-Date) -lt $deadline) {
 
         [Test]
         [WindowsTest]
-        [TestCase("powershell.exe", "-command \"Write-Host $env:userdomain\\$env:username\"")]
+        [TestCase("powershell.exe", "-NoProfile -NonInteractive -command \"Write-Host $env:userdomain\\$env:username\"")]
         public void RunAsCurrentUser_PowerShell_ShouldWork(string command, string arguments)
         {
-            using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            // Windows PowerShell can take more than 10 seconds to start on a busy agent.
+            // When the token fires first, the runner kills the process and reports exit code -1.
+            var timeout = TimeSpan.FromSeconds(60);
+            using (var cts = new CancellationTokenSource(timeout))
             {
                 var workingDirectory = "";
 
+                var stopwatch = Stopwatch.StartNew();
                 var exitCode = Execute(command,
                     arguments,
                     workingDirectory,
@@ -415,6 +419,16 @@ while ((Get-Date) -lt $deadline) {
                     out var infoMessages,
                     out var errorMessages,
                     cts.Token);
+                stopwatch.Stop();
+
+                // Logged on every run, so passing runs show how close PowerShell gets to the timeout.
+                Console.WriteLine($"{command} finished in {stopwatch.Elapsed.TotalSeconds:F1}s with exit code {exitCode}");
+
+                if (cts.IsCancellationRequested)
+                {
+                    Assert.Fail($"{command} did not finish within the {timeout.TotalSeconds}s test timeout and was killed (exit code {exitCode}). " +
+                        $"Elapsed: {stopwatch.Elapsed.TotalSeconds:F1}s. Stdout: '{infoMessages}'. Stderr: '{errorMessages}'.");
+                }
 
                 exitCode.Should().Be(0, "the process should have run to completion");
                 errorMessages.ToString().Should().BeEmpty("no messages should be written to stderr");
