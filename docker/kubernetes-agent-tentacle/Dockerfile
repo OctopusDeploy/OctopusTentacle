@@ -1,7 +1,4 @@
-ARG RuntimeDepsTag
-
-
-FROM --platform=$BUILDPLATFORM golang:1.26@sha256:672c944cfd07599b5f1bb179869270cdc94c6254e41db4d431259693cb286b82 AS bootstraprunnerbuilder
+FROM --platform=$BUILDPLATFORM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS bootstraprunnerbuilder
 
 ARG TARGETARCH
 ARG TARGETOS
@@ -18,7 +15,7 @@ RUN for arch in $architectures; do \
         GOOS=linux GOARCH=$arch go build -ldflags "-s -w" -o "bin/bootstrapRunner-linux-$arch"; \
     done
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:$RuntimeDepsTag
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble@sha256:ab9c4d291fcbc3f644254386d417e41e7a49f84f0c8ea44df75fce346709245b
 
 ARG BUILD_NUMBER
 ARG BUILD_DATE
@@ -26,55 +23,38 @@ ARG TARGETARCH
 ARG TARGETOS
 ARG TARGETVARIANT
 
-RUN groupadd -g 999 octopus \
+EXPOSE 10933
+
+COPY --chmod=755 docker/kubernetes-agent-tentacle/scripts/* /scripts/
+COPY --from=bootstraprunnerbuilder bootstrapRunner/bin/* /bootstrapRunner/
+
+# Copy the architecture detection script from source and make it executable
+COPY --chmod=755 docker/kubernetes-agent-tentacle/bootstrapRunner/execute-bootstrapRunner.sh /bootstrapRunner/
+
+# Install Tentacle
+RUN --mount=type=bind,source=_artifacts/docker/tentacle_${BUILD_NUMBER}_${TARGETOS}-${TARGETARCH}${TARGETVARIANT}.deb,target=/tmp/tentacle.deb \
+    groupadd -g 999 octopus \
     && useradd -m -u 999 -g octopus octopus \
     && mkdir -p -m 0700 /run/user/999 \
     && chown octopus:octopus /run/user/999 \
     && echo 'octopus:265536:65536' >> /etc/subuid \
-    && echo 'octopus:265536:65536' >> /etc/subgid
-
-EXPOSE 10933
-
-COPY docker/kubernetes-agent-tentacle/scripts/* /scripts/
-COPY --from=bootstraprunnerbuilder bootstrapRunner/bin/* /bootstrapRunner/
-RUN chmod +x /scripts/*.sh
-
-# Copy the architecture detection script from source and make it executable
-COPY docker/kubernetes-agent-tentacle/bootstrapRunner/execute-bootstrapRunner.sh /bootstrapRunner/
-RUN chmod +x /bootstrapRunner/execute-bootstrapRunner.sh
-
-WORKDIR /tmp
-
-# Install Tentacle
-COPY _artifacts/docker/tentacle_${BUILD_NUMBER}_${TARGETOS}-${TARGETARCH}${TARGETVARIANT}.deb /tmp/tentacle.deb
-RUN apt-get update  \
-    && apt install ./tentacle.deb curl -y  \
-    && apt-get clean  \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /
-
-# We know this won't reduce the image size at all. It's just to make the filesystem a little tidier.
-RUN rm -rf /tmp/*
-
-# Symlink the Tentacle executable without the capital T
-RUN ln -s /opt/octopus/tentacle/Tentacle /usr/bin/tentacle
-
-# Make the /.dotnet directory so that we can ensure ownership for the
-# certificate store 
-RUN mkdir /.dotnet
-
-# By default, OpenShift uses random UIDs 
-# This introduces support for it as per
-# https://docs.openshift.com/container-platform/4.15/openshift_images/create-images.html#use-uid_create-images
-RUN chgrp -R 0 /opt /usr /.dotnet && \
-    chmod -R g=u /opt /usr /.dotnet
-
-# The same as above, but we shouldn't recursively own /etc, as it would add
-# ownership to system files like /etc/passwd
-# We own /etc/ssl/certs so we can do a rehash
-RUN chgrp 0 /etc /etc/ssl/certs && \
-    chmod g=u /etc /etc/ssl/certs
+    && echo 'octopus:265536:65536' >> /etc/subgid \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends /tmp/tentacle.deb curl \
+    # Symlink the Tentacle executable without the capital T
+    && ln -s /opt/octopus/tentacle/Tentacle /usr/bin/tentacle \
+    # Make the /.dotnet directory so that we can ensure ownership for the
+    # certificate store 
+    && mkdir /.dotnet \
+    # By default, OpenShift uses random UIDs 
+    # This introduces support for it as per
+    # https://docs.openshift.com/container-platform/4.15/openshift_images/create-images.html#use-uid_create-images
+    && chgrp -R 0 /opt/octopus /.dotnet && chmod -R g=u /opt/octopus /.dotnet \
+    # The same as above, but we shouldn't recursively own /etc, as it would add
+    # ownership to system files like /etc/passwd
+    # We own /etc/ssl/certs so we can do a rehash
+    && chgrp 0 /etc /etc/ssl/certs && chmod g=u /etc /etc/ssl/certs \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
 
 ENV BOOTSTRAPRUNNEREXECUTABLEDIRECTORY=/bootstrapRunner/
 ENV OCTOPUS_RUNNING_IN_CONTAINER=Y
