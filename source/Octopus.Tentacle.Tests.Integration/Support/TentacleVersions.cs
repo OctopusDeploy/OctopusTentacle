@@ -83,5 +83,8 @@ namespace Octopus.Tentacle.Tests.Integration.Support
         {
             return version == TentacleVersions.Current || version >= TentacleVersions.v7_1_189_SyncHalibutAndScriptServiceV2;
         }
+
+        // Only Tentacles built from this source can drain before an upgrade, until a release with the drain service is added here
+        public static bool HasTentacleUpgradeServiceV1(this Version? version) => version == TentacleVersions.Current;
     }
 }

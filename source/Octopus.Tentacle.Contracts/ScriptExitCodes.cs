@@ -13,6 +13,13 @@ namespace Octopus.Tentacle.Contracts
         public const int UnknownResultExitCode = -46;
         public const int PowerShellNeverStartedExitCode = -47;
 
+        /// <summary>
+        /// The Tentacle accepted the script, then restarted before the script started, so the script never ran.
+        /// The Tentacle doesn't keep the script's arguments on disk, because they can carry sensitive values.
+        /// Send the same start command again to run the script.
+        /// </summary>
+        public const int TentacleRestartedBeforeScriptStartedExitCode = -48;
+
         //Kubernetes Agent
         public const int KubernetesScriptPodNotFound = -81;
         

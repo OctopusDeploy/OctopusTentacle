@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Halibut.Util;
@@ -24,6 +25,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
         readonly CancellationToken runningScriptToken;
         readonly IReadOnlyDictionary<string, string> environmentVariables;
         readonly ILog log;
+        readonly TentacleUpgradeGate upgradeGate;
         readonly ScriptIsolationMutex scriptIsolationMutex;
         readonly TimeSpan powerShellStartupTimeout;
 
@@ -32,6 +34,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             IScriptStateStore? stateStore,
             IScriptLog scriptLog,
             string taskId,
+            TentacleUpgradeGate upgradeGate,
             ScriptIsolationMutex scriptIsolationMutex,
             CancellationToken runningScriptToken,
             IReadOnlyDictionary<string, string> environmentVariables,
@@ -46,6 +49,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             this.runningScriptToken = runningScriptToken;
             this.environmentVariables = environmentVariables;
             this.log = log;
+            this.upgradeGate = upgradeGate;
             this.scriptIsolationMutex = scriptIsolationMutex;
             this.ScriptLog = scriptLog;
             this.State = ProcessState.Pending;
@@ -56,11 +60,12 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             IScriptWorkspace workspace,
             IScriptLog scriptLog,
             string taskId,
+            TentacleUpgradeGate upgradeGate,
             ScriptIsolationMutex scriptIsolationMutex,
             CancellationToken runningScriptToken,
             IReadOnlyDictionary<string, string> environmentVariables,
             TimeSpan powerShellStartupTimeout,
-            ILog log) : this(shell, workspace, null, scriptLog, taskId, scriptIsolationMutex, runningScriptToken, environmentVariables, powerShellStartupTimeout, log)
+            ILog log) : this(shell, workspace, null, scriptLog, taskId, upgradeGate, scriptIsolationMutex, runningScriptToken, environmentVariables, powerShellStartupTimeout, log)
         {
         }
 
@@ -82,10 +87,17 @@ namespace Octopus.Tentacle.Core.Services.Scripts
                 {
                     try
                     {
+                        void TaskLog(string message) => writer.WriteOutput(ProcessOutputSource.StdOut, message);
+
+                        // Pass the upgrade gate before taking the isolation mutex.
+                        // A script waiting for the mutex then already counts as running, so a drain waits for it.
+                        // A script held back by a drain never holds a mutex that other scripts are waiting on.
+                        var waitedAtGate = Stopwatch.StartNew();
+                        using (upgradeGate.EnterScript(taskId, workspace.ScriptMutexAcquireTimeout, TaskLog, runningScriptToken, log))
                         using (scriptIsolationMutex.Acquire(workspace.IsolationLevel,
-                                   workspace.ScriptMutexAcquireTimeout,
+                                   RemainingMutexTimeout(waitedAtGate.Elapsed),
                                    workspace.ScriptMutexName ?? nameof(RunningScript),
-                                   message => writer.WriteOutput(ProcessOutputSource.StdOut, message),
+                                   TaskLog,
                                    taskId,
                                    runningScriptToken,
                                    log))
@@ -173,6 +185,13 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             return exitCode;
         }
         
+        TimeSpan RemainingMutexTimeout(TimeSpan waitedAtGate)
+        {
+            var timeout = workspace.ScriptMutexAcquireTimeout;
+            if (timeout == ScriptIsolationMutex.NoTimeout) return timeout;
+            return timeout > waitedAtGate ? timeout - waitedAtGate : TimeSpan.Zero;
+        }
+
         void RecordScriptHasStarted(IScriptLogWriter writer)
         {
             try
