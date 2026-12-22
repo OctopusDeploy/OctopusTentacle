@@ -11,6 +11,7 @@ using Octopus.Tentacle.Client.Upgrade;
 using Octopus.Tentacle.CommonTestUtils;
 using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.Logging;
+using Octopus.Tentacle.Core.Util;
 using Octopus.Tentacle.Tests.Integration.Support;
 using Octopus.Tentacle.Tests.Integration.Support.ExtensionMethods;
 using Octopus.Tentacle.Tests.Integration.Util;
@@ -29,6 +30,14 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         /// </summary>
         public static ClientAndTentacleBuilder WithQuickPolling(this ClientAndTentacleBuilder builder)
             => builder.WithScriptObserverBackoffStrategy(new FuncScriptObserverBackoffStrategy(_ => TimeSpan.FromMilliseconds(250)));
+
+        /// <summary>
+        /// Registers the Tentacle in a shared instance registry, as if it were installed on the same host as the other Tentacles using it.
+        /// </summary>
+        public static ClientAndTentacleBuilder OnSharedHost(this ClientAndTentacleBuilder builder, TemporaryDirectory instanceRegistry)
+            => builder
+                .UseDefaultMachineConfigurationHomeDirectory()
+                .WithTentacle(t => t.WithEnvironmentVariable(EnvironmentVariables.TentacleMachineConfigurationHomeDirectory, instanceRegistry.DirectoryPath));
 
         public static Task<(UpgradeDrainResult Result, RecordingTaskLog Log)> Drain(this ClientAndTentacle clientAndTentacle,
             string taskId,
@@ -66,8 +75,8 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, TimeSpan mutexTimeout, CancellationToken cancellationToken)
             => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments: null, mutexTimeout, cancellationToken);
 
-        public static async Task WaitUntil(Func<bool> condition, string because, CancellationToken cancellationToken)
-            => await Wait.For(condition, ScriptStartTimeout, () => throw new TimeoutException($"Timed out waiting until {because}"), cancellationToken);
+        public static async Task WaitUntil(Func<bool> condition, string because, CancellationToken cancellationToken, TimeSpan? timeout = null)
+            => await Wait.For(condition, timeout ?? ScriptStartTimeout, () => throw new TimeoutException($"Timed out waiting until {because}"), cancellationToken);
 
         static ITentacleClientTaskLog TestLog() => new SerilogLoggerBuilder().Build().ForContext<TentacleClient>().ToITentacleTaskLog();
     }

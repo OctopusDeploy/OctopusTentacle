@@ -35,9 +35,10 @@ namespace Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1
         Failed,
 
         /// <summary>
-        /// Another task is already draining the Tentacle to upgrade it, so this task's drain didn't start, and there is nothing to release.
+        /// Another drain is upgrading the Tentacle, or another Tentacle instance on its host, which restarts this one too.
+        /// This task's drain didn't start, or gave way when two instances on the host started draining at once, so there is nothing to release.
         /// This task's scripts wait until that upgrade ends, so a script that checks the Tentacle's version runs once it has.
-        /// The logs name the other task.
+        /// The logs name the other task, and the other instance.
         /// </summary>
         AnotherDrainingInProgress
     }

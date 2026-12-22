@@ -46,11 +46,11 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     return Task.FromResult(existing.Status(0));
                 }
 
-                var gateClosure = gate.TryClose(command.TaskId, log, out var drainingTaskId);
+                var gateClosure = gate.TryClose(command.TaskId, holdAfterDrain, log, out var alreadyBeingUpgraded);
                 if (gateClosure == null)
                 {
-                    // Only one task upgrades the Tentacle. This task's scripts wait for that upgrade like any other script.
-                    var message = $"This Tentacle is already being upgraded by task {TentacleUpgradeGate.TaskLink(drainingTaskId!)}, so this task won't upgrade it.";
+                    // Only one task upgrades the Tentacle, or any Tentacle on its host. This task's scripts wait for that upgrade like any other script.
+                    var message = alreadyBeingUpgraded!;
                     log.Info($"[{command.TaskId}] {message}");
                     return Task.FromResult(new UpgradeDrainStatusResponseV1(command.TaskId, UpgradeDrainState.AnotherDrainingInProgress, new List<string> { message }, 1));
                 }
