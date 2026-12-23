@@ -151,7 +151,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
         {
             lock (sync)
             {
-                // Only a closure disposed twice can be stale: the gate was reopened and a later drain has closed it again, so leave it alone
+                // Only a closure reopened twice can be stale: the gate was reopened and a later drain has closed it again, so leave it alone
                 if (activeGateClosure == gateClosure)
                 {
                     activeGateClosure = null;
@@ -169,7 +169,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
         internal static string TaskLink(string taskId) => $"[{taskId}](~/app#/tasks/{taskId})";
 
-        public sealed class GateClosure : IDisposable
+        public sealed class GateClosure
         {
             readonly TentacleUpgradeGate gate;
 
@@ -184,7 +184,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
             public Task WaitForRunningScriptsAsync(TimeSpan timeout, Action<string> taskLog, ILog log, CancellationToken cancellationToken)
                 => gate.WaitForRunningScriptsAsync(this, timeout, taskLog, log, cancellationToken);
 
-            public void Dispose()
+            public void Reopen()
             {
                 gate.Reopen(this);
             }

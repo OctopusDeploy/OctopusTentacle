@@ -31,7 +31,7 @@ namespace Octopus.Tentacle.Tests.Scripts
         }
 
         [Test]
-        public async Task ADrainWaitsForRunningScriptsThenHoldsNewScriptsBackUntilItIsDisposed()
+        public async Task ADrainWaitsForRunningScriptsThenHoldsNewScriptsBackUntilItIsReopened()
         {
             var runningScript = await EnterScript("ServerTasks-1");
 
@@ -53,7 +53,7 @@ namespace Octopus.Tentacle.Tests.Scripts
 
             await ShouldStillBeHeldBack(heldBackScript);
 
-            gateClosure.Dispose();
+            gateClosure.Reopen();
             (await heldBackScript).Dispose();
         }
 
@@ -61,7 +61,7 @@ namespace Octopus.Tentacle.Tests.Scripts
         public async Task OnlyOneTaskCanDrainAtATime()
         {
             var runningScript = await EnterScript("ServerTasks-1");
-            using var firstDrain = CloseGate("ServerTasks-UpgradeA");
+            var firstDrain = CloseGate("ServerTasks-UpgradeA");
 
             var secondDrain = gate.TryClose("ServerTasks-UpgradeB", log, out var drainingTaskId);
 
@@ -77,11 +77,11 @@ namespace Octopus.Tentacle.Tests.Scripts
         [Test]
         public async Task TheSameTaskCannotCloseTheGateAgainWhileItIsClosed()
         {
-            using var firstDrain = CloseGate("ServerTasks-Upgrade");
+            var firstDrain = CloseGate("ServerTasks-Upgrade");
 
             var secondDrain = gate.TryClose("ServerTasks-Upgrade", log, out var drainingTaskId);
 
-            secondDrain.Should().BeNull("the gate is already closed, so its closure holds until it is disposed");
+            secondDrain.Should().BeNull("the gate is already closed, so its closure holds until it is reopened");
             drainingTaskId.Should().Be("ServerTasks-Upgrade");
 
             // The first closure still owns the gate
@@ -100,7 +100,7 @@ namespace Octopus.Tentacle.Tests.Scripts
             var versionCheck = gate.EnterScriptAsync("ServerTasks-UpgradeB", NoTimeout, scriptLog.Write, log, cancellationToken);
             await ShouldStillBeHeldBack(versionCheck);
 
-            firstDrain.Dispose();
+            firstDrain.Reopen();
             (await versionCheck).Dispose();
             scriptLog.Messages.Should().Contain("The Tentacle is no longer being upgraded. Starting the script.");
         }
@@ -111,7 +111,7 @@ namespace Octopus.Tentacle.Tests.Scripts
             // Started before the drain, so the upgrade must not stop it
             var otherUpgradeScript = await EnterScript("ServerTasks-UpgradeB");
 
-            using var firstDrain = CloseGate("ServerTasks-UpgradeA");
+            var firstDrain = CloseGate("ServerTasks-UpgradeA");
             var waitForScripts = firstDrain.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancellationToken);
             gate.TryClose("ServerTasks-UpgradeB", log, out _).Should().BeNull();
 
@@ -136,16 +136,16 @@ namespace Octopus.Tentacle.Tests.Scripts
             var heldBackScript = EnterScriptAsync("ServerTasks-2");
             await ShouldStillBeHeldBack(heldBackScript);
 
-            firstDrain.Dispose();
+            firstDrain.Reopen();
             (await heldBackScript).Dispose();
 
-            using var secondDrain = CloseGate("ServerTasks-UpgradeB");
+            var secondDrain = CloseGate("ServerTasks-UpgradeB");
             runningScript.Dispose();
             await secondDrain.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancellationToken);
         }
 
         [Test]
-        public async Task CancelingTheDrainLeavesTheGateClosedUntilItIsDisposed()
+        public async Task CancelingTheDrainLeavesTheGateClosedUntilItIsReopened()
         {
             var runningScript = await EnterScript("ServerTasks-1");
 
@@ -161,19 +161,19 @@ namespace Octopus.Tentacle.Tests.Scripts
             await waitForDrain.Should().ThrowAsync<OperationCanceledException>();
             await ShouldStillBeHeldBack(heldBackScript);
 
-            gateClosure.Dispose();
+            gateClosure.Reopen();
             (await heldBackScript).Dispose();
             runningScript.Dispose();
         }
 
         [Test]
-        public async Task DisposingAGateClosureAgainDoesNothing()
+        public async Task ReopeningWithAStaleGateClosureDoesNothing()
         {
             var firstDrain = CloseGate("ServerTasks-UpgradeA");
-            firstDrain.Dispose();
+            firstDrain.Reopen();
 
-            using var secondDrain = CloseGate("ServerTasks-UpgradeB");
-            firstDrain.Dispose();
+            var secondDrain = CloseGate("ServerTasks-UpgradeB");
+            firstDrain.Reopen();
 
             // The second drain still owns the gate
             await ShouldStillBeHeldBack(EnterScriptAsync("ServerTasks-1"));

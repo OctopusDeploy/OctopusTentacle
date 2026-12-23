@@ -49,58 +49,64 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
 
         async Task Run(ISystemLog log, TimeSpan drainTimeout)
         {
+            if (!await TryWaitForRunningScripts(log, drainTimeout))
+            {
+                return;
+            }
+
+            if (!TryMarkAsDrained(log))
+            {
+                return;
+            }
+
+            await ReopenGateWhenHoldEnds();
+        }
+
+        async Task<bool> TryWaitForRunningScripts(ISystemLog log, TimeSpan drainTimeout)
+        {
             try
             {
                 await gateClosure.WaitForRunningScriptsAsync(drainTimeout, WriteLog, log, cancel.Token);
+                return true;
             }
             catch (TimeoutException)
             {
-                // The gate has already logged why
-                lock (sync)
-                {
-                    gateClosure.Dispose();
-                    EndNoLock(UpgradeDrainState.TimedOut, "New scripts can start again.");
-                }
-
-                return;
+                ReopenGate(UpgradeDrainState.TimedOut, "New scripts can start again.");
             }
             catch (OperationCanceledException)
             {
-                lock (sync)
-                {
-                    gateClosure.Dispose();
-                    EndNoLock(UpgradeDrainState.Released, "The drain was released before all scripts finished. New scripts can start again.");
-                }
-
-                return;
+                ReopenGate(UpgradeDrainState.Released, "The drain was released before all scripts finished. New scripts can start again.");
             }
             catch (Exception e)
             {
                 log.Error(e, $"[{TaskId}] Draining scripts before the Tentacle upgrade failed.");
-                lock (sync)
-                {
-                    gateClosure.Dispose();
-                    EndNoLock(UpgradeDrainState.Failed, $"Draining scripts before the Tentacle upgrade failed. New scripts can start again. {e.Message}");
-                }
-
-                return;
+                ReopenGate(UpgradeDrainState.Failed, $"Draining scripts before the Tentacle upgrade failed. New scripts can start again. {e.Message}");
             }
 
+            return false;
+        }
+
+        bool TryMarkAsDrained(ISystemLog log)
+        {
             lock (sync)
             {
+                // Release arrived after the last script finished but before we could mark the drain as drained
                 if (releaseRequested)
                 {
-                    gateClosure.Dispose();
-                    EndNoLock(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
-                    return;
+                    ReopenGate(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
+                    return false;
                 }
 
                 var drainedMessage = $"All scripts have finished. New scripts will wait until the Tentacle restarts with the new version, or for {TentacleUpgradeGate.Describe(holdAfterDrain)} if it doesn't restart.";
                 log.Info($"[{TaskId}] {drainedMessage}");
                 logs.Add(drainedMessage);
                 state = UpgradeDrainState.Drained;
+                return true;
             }
+        }
 
+        async Task ReopenGateWhenHoldEnds()
+        {
             // Don't hold scripts back forever if the Tentacle doesn't restart and Octopus Server doesn't release the drain.
             // Release cancels this wait.
             try
@@ -116,8 +122,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             {
                 if (state == UpgradeDrainState.Drained)
                 {
-                    gateClosure.Dispose();
-                    EndNoLock(UpgradeDrainState.Released, "The Tentacle didn't restart before the hold ended, so new scripts can start again.");
+                    ReopenGate(UpgradeDrainState.Released, "The Tentacle didn't restart before the hold ended, so new scripts can start again.");
                 }
             }
         }
@@ -130,9 +135,8 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 releaseRequested = true;
                 if (state == UpgradeDrainState.Drained)
                 {
-                    gateClosure.Dispose();
                     cancel.Cancel();
-                    EndNoLock(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
+                    ReopenGate(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
                     return;
                 }
 
@@ -158,10 +162,16 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             }
         }
 
-        void EndNoLock(UpgradeDrainState endState, string message)
+        // Callers that check the state first hold the lock around the check and this call, so nothing changes in between.
+        // The lock is re-entrant, so taking it again here is fine.
+        void ReopenGate(UpgradeDrainState endState, string message)
         {
-            state = endState;
-            logs.Add(message);
+            lock (sync)
+            {
+                gateClosure.Reopen();
+                state = endState;
+                logs.Add(message);
+            }
         }
 
         void WriteLog(string line)
