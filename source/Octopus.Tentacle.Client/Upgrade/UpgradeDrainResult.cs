@@ -5,7 +5,7 @@ namespace Octopus.Tentacle.Client.Upgrade
     public enum UpgradeDrainResult
     {
         /// <summary>
-        /// No scripts are running on the Tentacle, and new scripts are held back.
+        /// No scripts are running on the Tentacle, or on the other Tentacle instances on its host, and new scripts are held back.
         /// The Tentacle can be upgraded.
         /// </summary>
         Drained,
@@ -17,7 +17,7 @@ namespace Octopus.Tentacle.Client.Upgrade
         NotDrained,
 
         /// <summary>
-        /// Another task is already upgrading the Tentacle, so this task should not upgrade it.
+        /// Another drain is already upgrading the Tentacle, or another Tentacle instance on its host, so this task should not upgrade it.
         /// This task's scripts wait until that upgrade ends. Check the Tentacle's version to find out whether it was upgraded.
         /// </summary>
         AnotherDrainingInProgress,

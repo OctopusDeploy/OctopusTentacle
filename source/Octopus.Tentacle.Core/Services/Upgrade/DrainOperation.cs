@@ -69,6 +69,10 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 await gateClosure.WaitForRunningScriptsAsync(drainTimeout, WriteLog, log, cancel.Token);
                 return true;
             }
+            catch (AnotherUpgradeOnTheHostException e)
+            {
+                ReopenGate(UpgradeDrainState.AnotherDrainingInProgress, e.Message);
+            }
             catch (TimeoutException)
             {
                 ReopenGate(UpgradeDrainState.TimedOut, "New scripts can start again.");
