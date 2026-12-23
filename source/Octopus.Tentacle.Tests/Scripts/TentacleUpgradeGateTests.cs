@@ -12,30 +12,22 @@ namespace Octopus.Tentacle.Tests.Scripts
     /// <summary>
     /// Draining is tested end to end in TentacleUpgradeDrainTests. These are edge cases that can't be reached reliably from there.
     /// </summary>
-    [TestFixture]
-    public class TentacleUpgradeGateFixture
+    public class TentacleUpgradeGateTests
     {
         // Longer than the gate's poll interval, so a waiting script has had a chance to go through
         static readonly TimeSpan LongerThanAPoll = TimeSpan.FromSeconds(2.5);
 
-        readonly ILog log = Substitute.For<ISystemLog>();
-        TentacleUpgradeGate gate = null!;
-        CancellationToken cancellationToken;
-
-        [SetUp]
-        public void SetUp()
-        {
-            gate = new TentacleUpgradeGate();
-            cancellationToken = new CancellationTokenSource(TimeSpan.FromMinutes(1)).Token;
-        }
-
         [Test]
         public async Task ReopeningWithAStaleGateClosureDoesNothing()
         {
-            var firstDrain = CloseGate("ServerTasks-UpgradeA");
+            var gate = new TentacleUpgradeGate();
+            var log = Substitute.For<ISystemLog>();
+            var cancellationToken = new CancellationTokenSource(TimeSpan.FromMinutes(1)).Token;
+
+            var firstDrain = CloseGate(gate, "ServerTasks-UpgradeA", log);
             firstDrain.Reopen();
 
-            var secondDrain = CloseGate("ServerTasks-UpgradeB");
+            var secondDrain = CloseGate(gate, "ServerTasks-UpgradeB", log);
             firstDrain.Reopen();
 
             // The second drain still owns the gate
@@ -47,7 +39,7 @@ namespace Octopus.Tentacle.Tests.Scripts
             (await heldBackScript).Dispose();
         }
 
-        TentacleUpgradeGate.GateClosure CloseGate(string taskId)
+        static TentacleUpgradeGate.GateClosure CloseGate(TentacleUpgradeGate gate, string taskId, ILog log)
         {
             var gateClosure = gate.TryClose(taskId, log, out var drainingTaskId);
             gateClosure.Should().NotBeNull($"no task should be draining, but {drainingTaskId} is");
