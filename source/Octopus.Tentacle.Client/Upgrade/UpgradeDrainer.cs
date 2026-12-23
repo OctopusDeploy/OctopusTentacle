@@ -69,7 +69,7 @@ namespace Octopus.Tentacle.Client.Upgrade
                         case UpgradeDrainState.AnotherDrainingInProgress:
                             return UpgradeDrainResult.AnotherDrainingInProgress;
                         case UpgradeDrainState.NotFound:
-                            logger.Warn("The Tentacle restarted before it finished draining.");
+                            logger.Warn("The Tentacle no longer has this drain. It may have restarted, or another task has started upgrading it.");
                             return UpgradeDrainResult.NotDrained;
                         case UpgradeDrainState.Draining:
                             break;

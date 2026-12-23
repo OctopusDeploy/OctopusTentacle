@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -25,8 +24,9 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
         readonly ISystemLog log;
 
         // Starting a drain checks for an existing one, then closes the gate. Both happen under this lock, so retries of the same call don't race.
-        readonly object startSync = new();
-        readonly ConcurrentDictionary<string, DrainOperation> drainsByTaskId = new();
+        readonly object sync = new();
+
+        DrainOperation? currentDrain;
 
         public TentacleUpgradeServiceV1(TentacleUpgradeGate gate, ISystemLog log)
         {
@@ -38,11 +38,11 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
         {
             var holdAfterDrain = command.HoldAfterDrain > TimeSpan.Zero ? command.HoldAfterDrain : DefaultHoldAfterDrain;
 
-            lock (startSync)
+            lock (sync)
             {
                 // Starting again while the drain is in progress, such as when Octopus Server retries the call, returns the same drain.
                 // A drain that has ended can be started again, such as when Octopus Server comes back to a busy Tentacle.
-                if (drainsByTaskId.TryGetValue(command.TaskId, out var existing) && !existing.HasEnded)
+                if (FindDrainNoLock(command.TaskId) is { HasEnded: false } existing)
                 {
                     return Task.FromResult(existing.Status(0));
                 }
@@ -56,22 +56,23 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     return Task.FromResult(new UpgradeDrainStatusResponseV1(command.TaskId, UpgradeDrainState.AnotherDrainingInProgress, new List<string> { message }, 1));
                 }
 
-                var drain = DrainOperation.Start(gateClosure, log, command.TaskId, command.DrainTimeout, holdAfterDrain);
-                drainsByTaskId[command.TaskId] = drain;
-                return Task.FromResult(drain.Status(0));
+                currentDrain = DrainOperation.Start(gateClosure, log, command.TaskId, command.DrainTimeout, holdAfterDrain);
+                return Task.FromResult(currentDrain.Status(0));
             }
         }
 
         public Task<UpgradeDrainStatusResponseV1> GetDrainStatusAsync(UpgradeDrainStatusRequestV1 request, CancellationToken cancellationToken)
         {
-            return Task.FromResult(drainsByTaskId.TryGetValue(request.TaskId, out var drain)
+            var drain = FindDrain(request.TaskId);
+            return Task.FromResult(drain != null
                 ? drain.Status(request.LastLogSequence)
                 : NotFound(request.TaskId, request.LastLogSequence));
         }
 
         public async Task<UpgradeDrainStatusResponseV1> ReleaseDrainAsync(ReleaseUpgradeDrainCommandV1 command, CancellationToken cancellationToken)
         {
-            if (!drainsByTaskId.TryGetValue(command.TaskId, out var drain))
+            var drain = FindDrain(command.TaskId);
+            if (drain == null)
             {
                 return NotFound(command.TaskId, command.LastLogSequence);
             }
@@ -79,6 +80,17 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             await drain.Release(WaitForReleaseToFinish);
             return drain.Status(command.LastLogSequence);
         }
+
+        DrainOperation? FindDrain(string taskId)
+        {
+            lock (sync)
+            {
+                return FindDrainNoLock(taskId);
+            }
+        }
+
+        DrainOperation? FindDrainNoLock(string taskId)
+            => currentDrain is { } drain && drain.TaskId == taskId ? drain : null;
 
         static UpgradeDrainStatusResponseV1 NotFound(string taskId, long lastLogSequence)
             => new(taskId, UpgradeDrainState.NotFound, new List<string>(), lastLogSequence);
@@ -89,7 +101,6 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             readonly List<string> logs = new();
             readonly CancellationTokenSource cancel = new();
             readonly TentacleUpgradeGate.GateClosure gateClosure;
-            readonly string taskId;
             readonly TimeSpan holdAfterDrain;
             Task running = Task.CompletedTask;
             UpgradeDrainState state = UpgradeDrainState.Draining;
@@ -98,7 +109,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             DrainOperation(TentacleUpgradeGate.GateClosure gateClosure, string taskId, TimeSpan holdAfterDrain)
             {
                 this.gateClosure = gateClosure;
-                this.taskId = taskId;
+                TaskId = taskId;
                 this.holdAfterDrain = holdAfterDrain;
             }
 
@@ -108,6 +119,8 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 drain.running = Task.Run(() => drain.Run(log, drainTimeout));
                 return drain;
             }
+
+            public string TaskId { get; }
 
             public bool HasEnded
             {
@@ -149,7 +162,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 }
                 catch (Exception e)
                 {
-                    log.Error(e, $"[{taskId}] Draining scripts before the Tentacle upgrade failed.");
+                    log.Error(e, $"[{TaskId}] Draining scripts before the Tentacle upgrade failed.");
                     lock (sync)
                     {
                         gateClosure.Dispose();
@@ -169,7 +182,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     }
 
                     var drainedMessage = $"All scripts have finished. New scripts will wait until the Tentacle restarts with the new version, or for {TentacleUpgradeGate.Describe(holdAfterDrain)} if it doesn't restart.";
-                    log.Info($"[{taskId}] {drainedMessage}");
+                    log.Info($"[{TaskId}] {drainedMessage}");
                     logs.Add(drainedMessage);
                     state = UpgradeDrainState.Drained;
                 }
@@ -227,7 +240,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 lock (sync)
                 {
                     var from = (int)Math.Max(0, Math.Min(lastLogSequence, logs.Count));
-                    return new UpgradeDrainStatusResponseV1(taskId, state, logs.Skip(from).ToList(), logs.Count);
+                    return new UpgradeDrainStatusResponseV1(TaskId, state, logs.Skip(from).ToList(), logs.Count);
                 }
             }
 
