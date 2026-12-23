@@ -6,8 +6,12 @@ namespace Octopus.Tentacle.Tests.Integration.Util.Builders
 {
     public class TestExecuteShellScriptCommandBuilder : ExecuteShellScriptCommandBuilder
     {
-        public TestExecuteShellScriptCommandBuilder()
-            : base(Guid.NewGuid().ToString(), ScriptIsolationLevel.NoIsolation)
+        public TestExecuteShellScriptCommandBuilder() : this(Guid.NewGuid().ToString())
+        {
+        }
+
+        public TestExecuteShellScriptCommandBuilder(string taskId)
+            : base(taskId, ScriptIsolationLevel.NoIsolation)
         {
             WithDurationStartScriptCanWaitForScriptToFinish(null);
         }

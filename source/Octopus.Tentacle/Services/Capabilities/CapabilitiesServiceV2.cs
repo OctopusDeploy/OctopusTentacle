@@ -5,6 +5,7 @@ using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.Capabilities;
 using Octopus.Tentacle.Contracts.KubernetesScriptServiceV1;
 using Octopus.Tentacle.Contracts.ScriptServiceV2;
+using Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1;
 using Octopus.Tentacle.Core.Services;
 using Octopus.Tentacle.Util;
 
@@ -23,8 +24,8 @@ namespace Octopus.Tentacle.Services.Capabilities
                 return new CapabilitiesResponseV2(new List<string> { nameof(IFileTransferService),  nameof(IKubernetesScriptServiceV1)  });
             }
 
-            //non-kubernetes agent tentacles only support the standard script services
-            return new CapabilitiesResponseV2(new List<string> { nameof(IScriptService), nameof(IFileTransferService), nameof(IScriptServiceV2) });
+            //non-kubernetes agent tentacles support the standard script services, and can drain before Octopus Server upgrades them
+            return new CapabilitiesResponseV2(new List<string> { nameof(IScriptService), nameof(IFileTransferService), nameof(IScriptServiceV2), nameof(ITentacleUpgradeServiceV1) });
         }
     }
 }

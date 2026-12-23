@@ -24,17 +24,20 @@ namespace Octopus.Tentacle.Services.Scripts
         readonly ISystemLog log;
         readonly ConcurrentDictionary<string, RunningScript> running = new(StringComparer.OrdinalIgnoreCase);
         readonly ConcurrentDictionary<string, CancellationTokenSource> cancellationTokens = new(StringComparer.OrdinalIgnoreCase);
-        ScriptIsolationMutex scriptIsolationMutex;
+        readonly TentacleUpgradeGate upgradeGate;
+        readonly ScriptIsolationMutex scriptIsolationMutex;
 
         public ScriptService(
             IShell shell,
             IScriptWorkspaceFactory workspaceFactory,
+            TentacleUpgradeGate upgradeGate,
             ScriptIsolationMutex scriptIsolationMutex,
             ISystemLog log)
         {
             this.shell = shell;
             this.workspaceFactory = workspaceFactory;
             this.log = log;
+            this.upgradeGate = upgradeGate;
             this.scriptIsolationMutex = scriptIsolationMutex;
         }
 
@@ -93,7 +96,7 @@ namespace Octopus.Tentacle.Services.Scripts
 
         RunningScript LaunchShell(ScriptTicket ticket, string serverTaskId, IScriptWorkspace workspace, CancellationTokenSource cancel)
         {
-            var runningScript = new RunningScript(shell, workspace, workspace.CreateLog(), serverTaskId, scriptIsolationMutex, cancel.Token, new Dictionary<string, string>(), PowerShellStartupDetection.PowerShellStartupTimeout, log);
+            var runningScript = new RunningScript(shell, workspace, workspace.CreateLog(), serverTaskId, upgradeGate, scriptIsolationMutex, cancel.Token, new Dictionary<string, string>(), PowerShellStartupDetection.PowerShellStartupTimeout, log);
             _ = Task.Run(async () => await runningScript.Execute());
             return runningScript;
         }

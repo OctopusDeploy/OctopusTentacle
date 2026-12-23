@@ -9,6 +9,7 @@ namespace Octopus.Tentacle.Util
         protected override void Load(ContainerBuilder builder)
         {
             base.Load(builder);
+            builder.RegisterType<TentacleUpgradeGate>().SingleInstance();
             builder.RegisterType<ScriptIsolationMutex>().SingleInstance();
         }
     }
