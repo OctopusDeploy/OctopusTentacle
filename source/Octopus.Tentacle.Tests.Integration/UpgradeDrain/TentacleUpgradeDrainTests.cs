@@ -71,11 +71,15 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
 
             // Such as the script that checks whether the other upgrade has upgraded the Tentacle
             var otherUpgradeScript = clientAndTentacle.StartScript(otherUpgradeTaskId, CancellationToken);
+
+            // The other task has no drain of its own, so releasing it must not end the first task's drain
+            await clientAndTentacle.Release(otherUpgradeTaskId, CancellationToken);
             await otherUpgradeScript.ShouldStillBeHeldBack("scripts from the other task wait for the upgrade, like any other script");
 
             await clientAndTentacle.Release(UpgradeTaskId, CancellationToken);
             await otherUpgradeScript.WaitUntilStarted("ending the upgrade lets the other task's scripts start", CancellationToken);
             await otherUpgradeScript.ShouldSucceed();
+            (await otherUpgradeScript.Output()).Should().Contain("The Tentacle is no longer being upgraded. Starting the script.");
 
             // The other task can drain the Tentacle now
             var (thirdResult, _) = await clientAndTentacle.Drain(otherUpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken);
@@ -85,28 +89,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
 
         [Test]
         [TentacleConfigurations(testPolling: false)]
-        public async Task ADrainThatTimesOutLetsNewScriptsStartAgain(TentacleConfigurationTestCase tentacleConfigurationTestCase)
-        {
-            await using var clientAndTentacle = await tentacleConfigurationTestCase.CreateBuilder().WithQuickPolling().Build(CancellationToken);
-
-            var runningScript = clientAndTentacle.StartLongRunningScript("ServerTasks-1", CancellationToken);
-            await runningScript.WaitUntilStarted("the first script starts", CancellationToken);
-
-            var (result, log) = await clientAndTentacle.Drain(UpgradeTaskId, TimeSpan.FromSeconds(3), UpgradeDrainTestSupport.LongTime, CancellationToken);
-
-            result.Should().Be(UpgradeDrainResult.NotDrained);
-            log.Messages.Should().Contain(m => m.Contains("Scripts were still running after waiting 3 seconds, so the Tentacle has not been upgraded."));
-
-            var newScript = clientAndTentacle.StartScript("ServerTasks-2", CancellationToken);
-            await newScript.WaitUntilStarted("a drain that timed out lets new scripts start again", CancellationToken);
-
-            runningScript.Finish();
-            await runningScript.ShouldSucceed();
-        }
-
-        [Test]
-        [TentacleConfigurations(testPolling: false)]
-        public async Task ABusyTentacleCanBeDrainedAgainLater(TentacleConfigurationTestCase tentacleConfigurationTestCase)
+        public async Task ADrainThatTimesOutLetsNewScriptsStartAgainAndCanBeTriedAgainLater(TentacleConfigurationTestCase tentacleConfigurationTestCase)
         {
             await using var clientAndTentacle = await tentacleConfigurationTestCase.CreateBuilder().WithQuickPolling().Build(CancellationToken);
 
@@ -114,14 +97,39 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
             await runningScript.WaitUntilStarted("the first script starts", CancellationToken);
 
             // Octopus Server first checks quickly, then comes back to busy Tentacles once it has upgraded the others
-            var (firstTry, _) = await clientAndTentacle.Drain(UpgradeTaskId, TimeSpan.FromSeconds(2), UpgradeDrainTestSupport.LongTime, CancellationToken);
+            var (firstTry, log) = await clientAndTentacle.Drain(UpgradeTaskId, TimeSpan.FromSeconds(3), UpgradeDrainTestSupport.LongTime, CancellationToken);
+
             firstTry.Should().Be(UpgradeDrainResult.NotDrained);
+            log.Messages.Should().Contain(m => m.Contains("Scripts were still running after waiting 3 seconds, so the Tentacle has not been upgraded."));
+
+            var newScript = clientAndTentacle.StartScript("ServerTasks-2", CancellationToken);
+            await newScript.WaitUntilStarted("a drain that timed out lets new scripts start again", CancellationToken);
+            await newScript.ShouldSucceed();
 
             runningScript.Finish();
             await runningScript.ShouldSucceed();
 
             var (secondTry, _) = await clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken);
             secondTry.Should().Be(UpgradeDrainResult.Drained);
+
+            await clientAndTentacle.Release(UpgradeTaskId, CancellationToken);
+        }
+
+        [Test]
+        [TentacleConfigurations(testPolling: false)]
+        public async Task AScriptHeldBackByTheDrainForLongerThanItsMutexTimeoutTimesOut(TentacleConfigurationTestCase tentacleConfigurationTestCase)
+        {
+            await using var clientAndTentacle = await tentacleConfigurationTestCase.CreateBuilder().WithQuickPolling().Build(CancellationToken);
+
+            var (result, _) = await clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken);
+            result.Should().Be(UpgradeDrainResult.Drained);
+
+            // Waiting for an upgrade counts towards how long the script can wait for the isolation mutex
+            var heldBackScript = clientAndTentacle.StartScript("ServerTasks-1", mutexTimeout: TimeSpan.FromSeconds(3), CancellationToken);
+
+            await heldBackScript.ShouldTimeOut();
+            heldBackScript.HasStarted.Should().BeFalse("the script timed out waiting for the upgrade, so it never ran");
+            (await heldBackScript.Output()).Should().Contain("for a Tentacle upgrade to finish, and timed out.");
 
             await clientAndTentacle.Release(UpgradeTaskId, CancellationToken);
         }

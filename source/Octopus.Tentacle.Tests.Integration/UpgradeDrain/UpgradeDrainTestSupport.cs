@@ -55,13 +55,16 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         /// Runs a script that keeps running until <see cref="ScriptOnTentacle.Finish"/> is called.
         /// </summary>
         public static ScriptOnTentacle StartLongRunningScript(this ClientAndTentacle clientAndTentacle, string taskId, CancellationToken cancellationToken)
-            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: true, arguments: null, cancellationToken);
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: true, arguments: null, mutexTimeout: null, cancellationToken);
 
         public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, CancellationToken cancellationToken)
-            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments: null, cancellationToken);
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments: null, mutexTimeout: null, cancellationToken);
 
         public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, string[] arguments, CancellationToken cancellationToken)
-            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments, cancellationToken);
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments, mutexTimeout: null, cancellationToken);
+
+        public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, TimeSpan mutexTimeout, CancellationToken cancellationToken)
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments: null, mutexTimeout, cancellationToken);
 
         public static async Task WaitUntil(Func<bool> condition, string because, CancellationToken cancellationToken)
             => await Wait.For(condition, ScriptStartTimeout, () => throw new TimeoutException($"Timed out waiting until {because}"), cancellationToken);
@@ -85,7 +88,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
 
         public bool HasStarted => File.Exists(startedFile);
 
-        public static ScriptOnTentacle Start(ClientAndTentacle clientAndTentacle, string taskId, bool keepRunning, string[]? arguments, CancellationToken cancellationToken)
+        public static ScriptOnTentacle Start(ClientAndTentacle clientAndTentacle, string taskId, bool keepRunning, string[]? arguments, TimeSpan? mutexTimeout, CancellationToken cancellationToken)
         {
             var name = Guid.NewGuid().ToString("N");
             var startedFile = Path.Combine(clientAndTentacle.TemporaryDirectory.DirectoryPath, $"{name}.started");
@@ -102,10 +105,16 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
                 script = script.PrintArguments();
             }
 
-            var command = new TestExecuteShellScriptCommandBuilder(taskId)
+            var builder = new TestExecuteShellScriptCommandBuilder(taskId)
                 .SetScriptBody(script)
-                .WithArguments(arguments)
-                .Build();
+                .WithArguments(arguments);
+
+            if (mutexTimeout != null)
+            {
+                builder = builder.WithIsolationMutexTimeout(mutexTimeout.Value);
+            }
+
+            var command = builder.Build();
 
             var execution = Task.Run(async () => await clientAndTentacle.TentacleClient.ExecuteScript(command, cancellationToken), cancellationToken);
             return new ScriptOnTentacle(startedFile, finishFile, execution);
@@ -135,6 +144,12 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         {
             var (result, _) = await Execution;
             result.ExitCode.Should().Be(0);
+        }
+
+        public async Task ShouldTimeOut()
+        {
+            var (result, _) = await Execution;
+            result.ExitCode.Should().Be(ScriptExitCodes.TimeoutExitCode);
         }
     }
 
