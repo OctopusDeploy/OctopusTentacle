@@ -133,6 +133,8 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             lock (sync)
             {
                 releaseRequested = true;
+                
+                // Drained is special, as that's the state where we are waiting for a restart from tentacle during an upgrade. If we're giving up on that, mark as "Released".
                 if (state == UpgradeDrainState.Drained)
                 {
                     cancel.Cancel();
@@ -140,11 +142,13 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     return;
                 }
 
+                // All other states are final states, so there is nothing more to do for them.
                 if (state != UpgradeDrainState.Draining)
                 {
                     return;
                 }
 
+                // If we are Draining, cancel what we're doing, stop holding the lock, and wait till we're finished. 
                 cancel.Cancel();
                 toWaitFor = running;
             }
@@ -162,8 +166,6 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             }
         }
 
-        // Callers that check the state first hold the lock around the check and this call, so nothing changes in between.
-        // The lock is re-entrant, so taking it again here is fine.
         void ReopenGate(UpgradeDrainState endState, string message)
         {
             lock (sync)
