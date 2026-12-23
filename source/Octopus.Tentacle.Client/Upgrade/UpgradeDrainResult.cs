@@ -17,6 +17,12 @@ namespace Octopus.Tentacle.Client.Upgrade
         NotDrained,
 
         /// <summary>
+        /// Another task is already upgrading the Tentacle, so this task should not upgrade it.
+        /// This task's scripts wait until that upgrade ends. Check the Tentacle's version to find out whether it was upgraded.
+        /// </summary>
+        AnotherDrainingInProgress,
+
+        /// <summary>
         /// This version of Tentacle can't drain. Upgrading it stops any scripts that are running.
         /// </summary>
         NotSupported

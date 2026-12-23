@@ -56,6 +56,35 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
 
         [Test]
         [TentacleConfigurations(testPolling: false)]
+        public async Task ASecondTaskIsToldAnotherDrainingIsInProgressAndItsScriptsWaitForThatUpgrade(TentacleConfigurationTestCase tentacleConfigurationTestCase)
+        {
+            await using var clientAndTentacle = await tentacleConfigurationTestCase.CreateBuilder().WithQuickPolling().Build(CancellationToken);
+            const string otherUpgradeTaskId = "ServerTasks-OtherUpgrade";
+
+            // Octopus Server can upgrade the same Tentacle from two tasks at once. Only one of them should upgrade it.
+            var (firstResult, _) = await clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken);
+            firstResult.Should().Be(UpgradeDrainResult.Drained);
+
+            var (secondResult, secondLog) = await clientAndTentacle.Drain(otherUpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken);
+            secondResult.Should().Be(UpgradeDrainResult.AnotherDrainingInProgress);
+            secondLog.Messages.Should().Contain($"This Tentacle is already being upgraded by task [{UpgradeTaskId}](~/app#/tasks/{UpgradeTaskId}), so this task won't upgrade it.");
+
+            // Such as the script that checks whether the other upgrade has upgraded the Tentacle
+            var otherUpgradeScript = clientAndTentacle.StartScript(otherUpgradeTaskId, CancellationToken);
+            await otherUpgradeScript.ShouldStillBeHeldBack("scripts from the other task wait for the upgrade, like any other script");
+
+            await clientAndTentacle.Release(UpgradeTaskId, CancellationToken);
+            await otherUpgradeScript.WaitUntilStarted("ending the upgrade lets the other task's scripts start", CancellationToken);
+            await otherUpgradeScript.ShouldSucceed();
+
+            // The other task can drain the Tentacle now
+            var (thirdResult, _) = await clientAndTentacle.Drain(otherUpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken);
+            thirdResult.Should().Be(UpgradeDrainResult.Drained);
+            await clientAndTentacle.Release(otherUpgradeTaskId, CancellationToken);
+        }
+
+        [Test]
+        [TentacleConfigurations(testPolling: false)]
         public async Task ADrainThatTimesOutLetsNewScriptsStartAgain(TentacleConfigurationTestCase tentacleConfigurationTestCase)
         {
             await using var clientAndTentacle = await tentacleConfigurationTestCase.CreateBuilder().WithQuickPolling().Build(CancellationToken);

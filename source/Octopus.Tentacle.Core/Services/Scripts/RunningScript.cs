@@ -93,7 +93,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
                         // A script waiting for the mutex then already counts as running, so a drain waits for it.
                         // A script held back by a drain never holds a mutex that other scripts are waiting on.
                         var waitedAtGate = Stopwatch.StartNew();
-                        using (upgradeGate.EnterScript(taskId, workspace.ScriptMutexAcquireTimeout, TaskLog, runningScriptToken, log))
+                        using (await upgradeGate.EnterScriptAsync(taskId, workspace.ScriptMutexAcquireTimeout, TaskLog, log, runningScriptToken))
                         using (scriptIsolationMutex.Acquire(workspace.IsolationLevel,
                                    RemainingMutexTimeout(waitedAtGate.Elapsed),
                                    workspace.ScriptMutexName ?? nameof(RunningScript),

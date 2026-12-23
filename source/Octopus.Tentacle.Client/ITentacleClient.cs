@@ -82,7 +82,10 @@ namespace Octopus.Tentacle.Client
         /// <param name="holdAfterDrain">How long the Tentacle keeps holding new scripts back after draining, if it isn't restarted or released.</param>
         /// <param name="logger">Receives the drain's progress, for the task log.</param>
         /// <param name="cancellationToken">When canceled, the drain is released before this returns.</param>
-        /// <returns><see cref="UpgradeDrainResult.NotSupported"/> when the Tentacle can't drain.</returns>
+        /// <returns>
+        /// <see cref="UpgradeDrainResult.NotSupported"/> when the Tentacle can't drain.
+        /// <see cref="UpgradeDrainResult.AnotherDrainingInProgress"/> when another task is already upgrading the Tentacle. There is nothing to release.
+        /// </returns>
         Task<UpgradeDrainResult> DrainBeforeUpgrade(string taskId, TimeSpan drainTimeout, TimeSpan holdAfterDrain, ITentacleClientTaskLog logger, CancellationToken cancellationToken);
 
         /// <summary>

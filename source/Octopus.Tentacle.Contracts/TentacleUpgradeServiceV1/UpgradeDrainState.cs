@@ -32,6 +32,13 @@ namespace Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1
         /// <summary>
         /// The drain failed unexpectedly. The logs say why. New scripts can start again.
         /// </summary>
-        Failed
+        Failed,
+
+        /// <summary>
+        /// Another task is already draining the Tentacle to upgrade it, so this task's drain didn't start, and there is nothing to release.
+        /// This task's scripts wait until that upgrade ends, so a script that checks the Tentacle's version runs once it has.
+        /// The logs name the other task.
+        /// </summary>
+        AnotherDrainingInProgress
     }
 }
