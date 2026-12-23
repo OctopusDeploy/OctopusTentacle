@@ -75,6 +75,20 @@ namespace Octopus.Tentacle.Tests.Scripts
         }
 
         [Test]
+        public async Task TheSameTaskCannotCloseTheGateAgainWhileItIsClosed()
+        {
+            using var firstDrain = CloseGate("ServerTasks-Upgrade");
+
+            var secondDrain = gate.TryClose("ServerTasks-Upgrade", log, out var drainingTaskId);
+
+            secondDrain.Should().BeNull("the gate is already closed, so its closure holds until it is disposed");
+            drainingTaskId.Should().Be("ServerTasks-Upgrade");
+
+            // The first closure still owns the gate
+            await ShouldStillBeHeldBack(EnterScriptAsync("ServerTasks-1"));
+        }
+
+        [Test]
         public async Task ScriptsFromATaskThatCouldNotDrainWaitForTheOtherUpgradeToEnd()
         {
             var firstDrain = CloseGate("ServerTasks-UpgradeA");
@@ -117,9 +131,13 @@ namespace Octopus.Tentacle.Tests.Scripts
             var firstDrain = CloseGate("ServerTasks-UpgradeA");
             Func<Task> waitForScripts = () => firstDrain.WaitForRunningScriptsAsync(TimeSpan.FromSeconds(1), firstLog.Write, log, cancellationToken);
             await waitForScripts.Should().ThrowAsync<TimeoutException>();
-            firstLog.Messages.Should().Contain("Scripts were still running after waiting 1 seconds, so the Tentacle has not been upgraded. New scripts can start again.");
+            firstLog.Messages.Should().Contain("Scripts were still running after waiting 1 seconds, so the Tentacle has not been upgraded.");
 
-            (await EnterScript("ServerTasks-2")).Dispose();
+            var heldBackScript = EnterScriptAsync("ServerTasks-2");
+            await ShouldStillBeHeldBack(heldBackScript);
+
+            firstDrain.Dispose();
+            (await heldBackScript).Dispose();
 
             using var secondDrain = CloseGate("ServerTasks-UpgradeB");
             runningScript.Dispose();
@@ -127,14 +145,13 @@ namespace Octopus.Tentacle.Tests.Scripts
         }
 
         [Test]
-        public async Task CancelingTheDrainReopensTheGate()
+        public async Task CancelingTheDrainLeavesTheGateClosedUntilItIsDisposed()
         {
             var runningScript = await EnterScript("ServerTasks-1");
 
             using var cancelDrain = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var drainLog = new TaskLog();
             var gateClosure = CloseGate("ServerTasks-Upgrade");
-            var waitForScripts = gateClosure.WaitForRunningScriptsAsync(NoTimeout, drainLog.Write, log, cancelDrain.Token);
+            var waitForScripts = gateClosure.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancelDrain.Token);
 
             var heldBackScript = EnterScriptAsync("ServerTasks-2");
             await ShouldStillBeHeldBack(heldBackScript);
@@ -142,8 +159,9 @@ namespace Octopus.Tentacle.Tests.Scripts
             cancelDrain.Cancel();
             Func<Task> waitForDrain = () => waitForScripts;
             await waitForDrain.Should().ThrowAsync<OperationCanceledException>();
-            drainLog.Messages.Should().Contain("The Tentacle upgrade was canceled before all scripts finished. New scripts can start again.");
+            await ShouldStillBeHeldBack(heldBackScript);
 
+            gateClosure.Dispose();
             (await heldBackScript).Dispose();
             runningScript.Dispose();
         }

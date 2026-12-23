@@ -95,7 +95,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
             var (result, log) = await clientAndTentacle.Drain(UpgradeTaskId, TimeSpan.FromSeconds(3), UpgradeDrainTestSupport.LongTime, CancellationToken);
 
             result.Should().Be(UpgradeDrainResult.NotDrained);
-            log.Messages.Should().Contain(m => m.Contains("Scripts were still running after waiting 3 seconds, so the Tentacle has not been upgraded. New scripts can start again."));
+            log.Messages.Should().Contain(m => m.Contains("Scripts were still running after waiting 3 seconds, so the Tentacle has not been upgraded."));
 
             var newScript = clientAndTentacle.StartScript("ServerTasks-2", CancellationToken);
             await newScript.WaitUntilStarted("a drain that timed out lets new scripts start again", CancellationToken);

@@ -73,16 +73,12 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
             }
         }
 
-        /// <summary>
-        /// Closes the gate, unless another task is already draining. Then call <see cref="GateClosure.WaitForRunningScriptsAsync"/> to wait for running scripts to finish.
-        /// Returns null if another task is draining, and gives its ID in <paramref name="drainingTaskId"/>. The gate is left as it is.
-        /// </summary>
         public GateClosure? TryClose(string taskId, ILog log, out string? drainingTaskId)
         {
             var newGateClosure = new GateClosure(this, taskId);
             lock (sync)
             {
-                if (activeGateClosure != null && activeGateClosure.TaskId != taskId)
+                if (activeGateClosure != null)
                 {
                     drainingTaskId = activeGateClosure.TaskId;
                     return null;
@@ -98,25 +94,8 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
         async Task WaitForRunningScriptsAsync(GateClosure gateClosure, TimeSpan timeout, Action<string> taskLog, ILog log, CancellationToken cancellationToken)
         {
-            try
-            {
-                await WaitForRunningScripts(gateClosure.TaskId, timeout, Stopwatch.StartNew(), taskLog, cancellationToken, log);
-            }
-            catch (Exception e)
-            {
-                // Otherwise new scripts would wait until the Tentacle restarts
-                Reopen(gateClosure);
-                if (e is OperationCanceledException)
-                {
-                    taskLog("The Tentacle upgrade was canceled before all scripts finished. New scripts can start again.");
-                }
-
-                throw;
-            }
-        }
-
-        async Task WaitForRunningScripts(string drainingTaskId, TimeSpan timeout, Stopwatch waited, Action<string> taskLog, CancellationToken cancellationToken, ILog log)
-        {
+            var drainingTaskId = gateClosure.TaskId;
+            var waited = Stopwatch.StartNew();
             var lastReported = default(string);
 
             while (true)
@@ -138,7 +117,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
                 if (HasTimedOut(timeout, waited))
                 {
-                    var timedOutMessage = $"Scripts were still running after waiting {Describe(timeout)}, so the Tentacle has not been upgraded. New scripts can start again.";
+                    var timedOutMessage = $"Scripts were still running after waiting {Describe(timeout)}, so the Tentacle has not been upgraded.";
                     taskLog(timedOutMessage);
                     throw new TimeoutException(timedOutMessage);
                 }
@@ -172,7 +151,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
         {
             lock (sync)
             {
-                // A later drain may have closed the gate again, so leave it alone
+                // Only a closure disposed twice can be stale: the gate was reopened and a later drain has closed it again, so leave it alone
                 if (activeGateClosure == gateClosure)
                 {
                     activeGateClosure = null;
@@ -190,11 +169,6 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
         internal static string TaskLink(string taskId) => $"[{taskId}](~/app#/tasks/{taskId})";
 
-        /// <summary>
-        /// One task's drain closing the gate. Disposing it reopens the gate.
-        /// </summary>
-        // A class, so a stale one can tell that a later drain has closed the gate again.
-        // Disposing it again does nothing, because the gate is already open or closed by a later drain.
         public sealed class GateClosure : IDisposable
         {
             readonly TentacleUpgradeGate gate;
@@ -207,10 +181,6 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
             public string TaskId { get; }
 
-            /// <summary>
-            /// Waits for running scripts from other tasks to finish. Once they have, the gate stays closed until this is disposed.
-            /// If the wait times out, is canceled or fails, the gate reopens.
-            /// </summary>
             public Task WaitForRunningScriptsAsync(TimeSpan timeout, Action<string> taskLog, ILog log, CancellationToken cancellationToken)
                 => gate.WaitForRunningScriptsAsync(this, timeout, taskLog, log, cancellationToken);
 
@@ -220,8 +190,6 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
             }
         }
 
-        // A class, so each script's pass is distinct even when a task runs several scripts at once.
-        // Disposing it again does nothing, because the pass has already left the set.
         class ScriptPass : IDisposable
         {
             readonly TentacleUpgradeGate gate;

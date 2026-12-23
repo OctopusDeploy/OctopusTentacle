@@ -18,7 +18,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
     [Service(typeof(ITentacleUpgradeServiceV1))]
     public class TentacleUpgradeServiceV1 : IAsyncTentacleUpgradeServiceV1
     {
-        public static readonly TimeSpan DefaultHoldAfterDrain = TimeSpan.FromMinutes(10);
+        static readonly TimeSpan DefaultHoldAfterDrain = TimeSpan.FromMinutes(10);
         static readonly TimeSpan WaitForReleaseToFinish = TimeSpan.FromSeconds(30);
 
         readonly TentacleUpgradeGate gate;
@@ -128,10 +128,11 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 }
                 catch (TimeoutException)
                 {
-                    // The gate has already logged why, and reopened
+                    // The gate has already logged why
                     lock (sync)
                     {
-                        state = UpgradeDrainState.TimedOut;
+                        gateClosure.Dispose();
+                        EndNoLock(UpgradeDrainState.TimedOut, "New scripts can start again.");
                     }
 
                     return;
@@ -140,7 +141,8 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 {
                     lock (sync)
                     {
-                        state = UpgradeDrainState.Released;
+                        gateClosure.Dispose();
+                        EndNoLock(UpgradeDrainState.Released, "The drain was released before all scripts finished. New scripts can start again.");
                     }
 
                     return;
@@ -150,6 +152,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     log.Error(e, $"[{taskId}] Draining scripts before the Tentacle upgrade failed.");
                     lock (sync)
                     {
+                        gateClosure.Dispose();
                         EndNoLock(UpgradeDrainState.Failed, $"Draining scripts before the Tentacle upgrade failed. New scripts can start again. {e.Message}");
                     }
 
@@ -215,7 +218,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     toWaitFor = running;
                 }
 
-                // The gate notices the cancellation straight away, and reopens
+                // The drain notices the cancellation straight away, and reopens the gate
                 await Task.WhenAny(toWaitFor, Task.Delay(waitForDrainToStop));
             }
 
