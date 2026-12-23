@@ -100,6 +100,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 var drainedMessage = $"All scripts have finished. New scripts will wait until the Tentacle restarts with the new version, or for {TentacleUpgradeGate.Describe(holdAfterDrain)} if it doesn't restart.";
                 log.Info($"[{TaskId}] {drainedMessage}");
                 logs.Add(drainedMessage);
+                gateClosure.MarkDrained(holdAfterDrain);
                 state = UpgradeDrainState.Drained;
                 return true;
             }

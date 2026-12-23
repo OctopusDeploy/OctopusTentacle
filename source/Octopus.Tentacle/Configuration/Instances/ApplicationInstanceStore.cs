@@ -28,20 +28,26 @@ namespace Octopus.Tentacle.Configuration.Instances
             this.applicationName = applicationName;
             this.registryApplicationInstanceStore = registryApplicationInstanceStore;
             
-            var customMachineConfigurationHomeDirectory = Environment.GetEnvironmentVariable(EnvironmentVariables.TentacleMachineConfigurationHomeDirectory);
-
-            if(!string.IsNullOrWhiteSpace(customMachineConfigurationHomeDirectory))
-            {
-                machineConfigurationHomeDirectory = customMachineConfigurationHomeDirectory;
-            }
-            else
-            {
-                machineConfigurationHomeDirectory = PlatformDetection.IsRunningOnWindows ? 
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Octopus") :
-                "/etc/octopus";
-            }
+            machineConfigurationHomeDirectory = GetMachineConfigurationHomeDirectory();
 
             log.Verbose("Machine configuration home directory is " + machineConfigurationHomeDirectory);
+        }
+
+        /// <summary>
+        /// Shared by every instance on the machine, whatever account it runs as.
+        /// </summary>
+        public static string GetMachineConfigurationHomeDirectory()
+        {
+            var customMachineConfigurationHomeDirectory = Environment.GetEnvironmentVariable(EnvironmentVariables.TentacleMachineConfigurationHomeDirectory);
+
+            if (!string.IsNullOrWhiteSpace(customMachineConfigurationHomeDirectory))
+            {
+                return customMachineConfigurationHomeDirectory!;
+            }
+
+            return PlatformDetection.IsRunningOnWindows
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Octopus")
+                : "/etc/octopus";
         }
 
         public ApplicationInstanceRecord LoadInstanceDetails(string? instanceName)

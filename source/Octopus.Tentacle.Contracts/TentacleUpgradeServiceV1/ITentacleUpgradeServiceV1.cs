@@ -4,7 +4,7 @@ namespace Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1
 {
     /// <summary>
     /// Lets Octopus Server drain a Tentacle before upgrading it.
-    /// A drain holds new scripts back and waits for running scripts to finish.
+    /// A drain holds new scripts back and waits for running scripts to finish, on this Tentacle and on the other Tentacle instances on its host.
     /// Octopus Server still runs the upgrade itself. Scripts from the task that started the drain always run.
     /// Only one task drains a Tentacle at a time, so only one task upgrades it.
     /// Octopus Server can start more than one upgrade of the same Tentacle, such as from two upgrade tasks at once.

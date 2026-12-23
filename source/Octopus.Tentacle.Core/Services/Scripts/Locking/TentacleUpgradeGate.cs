@@ -19,6 +19,10 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
     /// Only one task drains at a time, so only one task upgrades the Tentacle.
     /// Octopus Server can start more than one upgrade of the same Tentacle, such as from two upgrade tasks at once.
     /// The other tasks are told another task is draining, and their scripts wait for that upgrade like any other script.
+    ///
+    /// Every Tentacle instance on a host shares the same binaries, so upgrading one restarts them all.
+    /// A drain therefore also holds new scripts back on the other instances, and waits for their running scripts, through <see cref="IHostUpgradeLock"/>.
+    /// Only one instance on a host drains at a time. Every script on the other instances waits, including scripts from the task that is draining.
     /// </summary>
     public class TentacleUpgradeGate
     {
@@ -26,9 +30,19 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
         // Drains are rare, so polling is simpler than signalling every change, and the delay doesn't matter.
         static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
+        readonly IHostUpgradeLock hostLock;
         readonly object sync = new();
         GateClosure? activeGateClosure;
         readonly HashSet<ScriptPass> activeScriptPasses = new();
+
+        public TentacleUpgradeGate() : this(new NoHostUpgradeLock())
+        {
+        }
+
+        public TentacleUpgradeGate(IHostUpgradeLock hostLock)
+        {
+            this.hostLock = hostLock;
+        }
 
         public async Task<IDisposable> EnterScriptAsync(string taskId, TimeSpan timeout, Action<string> taskLog, ILog log, CancellationToken cancellationToken)
         {
@@ -37,25 +51,32 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
             while (true)
             {
-                string drainingTaskId;
+                string waitMessage;
                 lock (sync)
                 {
                     if (activeGateClosure == null || activeGateClosure.TaskId == taskId)
                     {
-                        var pass = new ScriptPass(this, taskId);
-                        activeScriptPasses.Add(pass);
-                        if (lastWaitMessage != null)
+                        var hostPass = hostLock.TryEnterScript(out var hostUpgrade);
+                        if (hostPass != null)
                         {
-                            taskLog("The Tentacle is no longer being upgraded. Starting the script.");
+                            var pass = new ScriptPass(this, taskId, hostPass);
+                            activeScriptPasses.Add(pass);
+                            if (lastWaitMessage != null)
+                            {
+                                taskLog("The Tentacle is no longer being upgraded. Starting the script.");
+                            }
+
+                            return pass;
                         }
 
-                        return pass;
+                        waitMessage = $"{Describe(hostUpgrade!)} The upgrade restarts every Tentacle instance on the host, so this script will start when the upgrade ends.";
                     }
-
-                    drainingTaskId = activeGateClosure.TaskId;
+                    else
+                    {
+                        waitMessage = $"This Tentacle is being upgraded by task {TaskLink(activeGateClosure.TaskId)}. This script will start when the upgrade ends.";
+                    }
                 }
 
-                var waitMessage = $"This Tentacle is being upgraded by task {TaskLink(drainingTaskId)}. This script will start when the upgrade ends.";
                 if (lastWaitMessage != waitMessage)
                 {
                     lastWaitMessage = waitMessage;
@@ -73,21 +94,30 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
             }
         }
 
-        public GateClosure? TryClose(string taskId, ILog log, out string? drainingTaskId)
+        /// <returns>Null when this Tentacle, or another instance on its host, is already being upgraded. <paramref name="alreadyUpgrading"/> says which.</returns>
+        public GateClosure? TryClose(string taskId, ILog log, out string? alreadyUpgrading)
         {
-            var newGateClosure = new GateClosure(this, taskId);
+            GateClosure newGateClosure;
             lock (sync)
             {
                 if (activeGateClosure != null)
                 {
-                    drainingTaskId = activeGateClosure.TaskId;
+                    alreadyUpgrading = $"This Tentacle is already being upgraded by task {TaskLink(activeGateClosure.TaskId)}, so this task won't upgrade it.";
                     return null;
                 }
 
+                var hostDrain = hostLock.TryBeginDrain(taskId, out var hostUpgrade);
+                if (hostDrain == null)
+                {
+                    alreadyUpgrading = $"{Describe(hostUpgrade!)} That upgrade restarts this Tentacle too, so this task won't upgrade it.";
+                    return null;
+                }
+
+                newGateClosure = new GateClosure(this, taskId, hostDrain);
                 activeGateClosure = newGateClosure;
             }
 
-            drainingTaskId = null;
+            alreadyUpgrading = null;
             log.Info($"[{taskId}] Draining scripts before the Tentacle is upgraded.");
             return newGateClosure;
         }
@@ -101,12 +131,20 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
             while (true)
             {
                 var otherTaskIds = GetActiveScriptTaskIdsForOtherTasks(drainingTaskId);
-                if (otherTaskIds.Length == 0)
+                string report;
+                if (otherTaskIds.Length > 0)
+                {
+                    report = $"Waiting for scripts in {(otherTaskIds.Length == 1 ? "task" : "tasks")} {otherTaskIds.Select(TaskLink).ReadableJoin()} to finish before the Tentacle is upgraded.";
+                }
+                else if (!gateClosure.HostDrain.OtherInstancesHaveNoRunningScripts())
+                {
+                    report = "Waiting for scripts on the other Tentacle instances on this host to finish before the Tentacle is upgraded. The upgrade restarts every Tentacle instance on the host.";
+                }
+                else
                 {
                     return;
                 }
 
-                var report = $"Waiting for scripts in {(otherTaskIds.Length == 1 ? "task" : "tasks")} {otherTaskIds.Select(TaskLink).ReadableJoin()} to finish before the Tentacle is upgraded.";
                 if (report != lastReported)
                 {
                     lastReported = report;
@@ -144,6 +182,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
             lock (sync)
             {
                 activeScriptPasses.Remove(pass);
+                pass.HostPass.Dispose();
             }
         }
 
@@ -151,6 +190,8 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
         {
             lock (sync)
             {
+                gateClosure.HostDrain.Release();
+
                 // Only a closure reopened twice can be stale: the gate was reopened and a later drain has closed it again, so leave it alone
                 if (activeGateClosure == gateClosure)
                 {
@@ -169,17 +210,38 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
 
         internal static string TaskLink(string taskId) => $"[{taskId}](~/app#/tasks/{taskId})";
 
+        static string Describe(HostUpgrade upgrade)
+        {
+            if (upgrade.InstanceName == null)
+            {
+                return "Another Tentacle instance on this host is being upgraded.";
+            }
+
+            // The other instance can belong to another Octopus Server, so the task may not be one this Octopus Server knows
+            return upgrade.TaskId == null
+                ? $"The Tentacle instance {upgrade.InstanceName} on this host is being upgraded."
+                : $"The Tentacle instance {upgrade.InstanceName} on this host is being upgraded by task {upgrade.TaskId}.";
+        }
+
         public sealed class GateClosure
         {
             readonly TentacleUpgradeGate gate;
 
-            internal GateClosure(TentacleUpgradeGate gate, string taskId)
+            internal GateClosure(TentacleUpgradeGate gate, string taskId, IHostUpgradeDrain hostDrain)
             {
                 this.gate = gate;
                 TaskId = taskId;
+                HostDrain = hostDrain;
             }
 
             public string TaskId { get; }
+
+            internal IHostUpgradeDrain HostDrain { get; }
+
+            /// <summary>
+            /// The other instances on the host keep holding new scripts back while the upgrade restarts them, for up to <paramref name="holdAfterDrain"/>.
+            /// </summary>
+            public void MarkDrained(TimeSpan holdAfterDrain) => HostDrain.Drained(holdAfterDrain);
 
             public Task WaitForRunningScriptsAsync(TimeSpan timeout, Action<string> taskLog, ILog log, CancellationToken cancellationToken)
                 => gate.WaitForRunningScriptsAsync(this, timeout, taskLog, log, cancellationToken);
@@ -194,13 +256,16 @@ namespace Octopus.Tentacle.Core.Services.Scripts.Locking
         {
             readonly TentacleUpgradeGate gate;
 
-            public ScriptPass(TentacleUpgradeGate gate, string taskId)
+            public ScriptPass(TentacleUpgradeGate gate, string taskId, IDisposable hostPass)
             {
                 this.gate = gate;
                 TaskId = taskId;
+                HostPass = hostPass;
             }
 
             public string TaskId { get; }
+
+            public IDisposable HostPass { get; }
 
             public void Dispose()
             {
