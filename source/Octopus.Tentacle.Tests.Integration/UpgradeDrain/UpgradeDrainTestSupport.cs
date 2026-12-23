@@ -11,6 +11,7 @@ using Octopus.Tentacle.Client.Upgrade;
 using Octopus.Tentacle.CommonTestUtils;
 using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.Logging;
+using Octopus.Tentacle.Core.Util;
 using Octopus.Tentacle.Tests.Integration.Support;
 using Octopus.Tentacle.Tests.Integration.Support.ExtensionMethods;
 using Octopus.Tentacle.Tests.Integration.Util;
@@ -29,6 +30,14 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         /// </summary>
         public static ClientAndTentacleBuilder WithQuickPolling(this ClientAndTentacleBuilder builder)
             => builder.WithScriptObserverBackoffStrategy(new FuncScriptObserverBackoffStrategy(_ => TimeSpan.FromMilliseconds(250)));
+
+        /// <summary>
+        /// Gives the Tentacle the same machine configuration directory as the other Tentacles using it, as if they were installed on the same host.
+        /// </summary>
+        public static ClientAndTentacleBuilder OnSharedHost(this ClientAndTentacleBuilder builder, TemporaryDirectory machineConfigurationHomeDirectory)
+            => builder
+                .UseDefaultMachineConfigurationHomeDirectory()
+                .WithTentacle(t => t.WithEnvironmentVariable(EnvironmentVariables.TentacleMachineConfigurationHomeDirectory, machineConfigurationHomeDirectory.DirectoryPath));
 
         public static Task<(UpgradeDrainResult Result, RecordingTaskLog Log)> Drain(this ClientAndTentacle clientAndTentacle,
             string taskId,

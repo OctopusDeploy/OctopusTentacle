@@ -49,8 +49,8 @@ namespace Octopus.Tentacle.Tests.Scripts
 
         TentacleUpgradeGate.GateClosure CloseGate(string taskId)
         {
-            var gateClosure = gate.TryClose(taskId, log, out var drainingTaskId);
-            gateClosure.Should().NotBeNull($"no task should be draining, but {drainingTaskId} is");
+            var gateClosure = gate.TryClose(taskId, log, out var alreadyUpgrading);
+            gateClosure.Should().NotBeNull($"no task should be draining, but: {alreadyUpgrading}");
             return gateClosure!;
         }
     }

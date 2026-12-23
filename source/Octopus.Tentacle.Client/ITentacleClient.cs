@@ -73,8 +73,8 @@ namespace Octopus.Tentacle.Client
         Task<ScriptStatus?> CompleteScript(CommandContext commandContext, ITentacleClientTaskLog logger, CancellationToken scriptExecutionCancellationToken);
 
         /// <summary>
-        /// Drains the Tentacle before upgrading it. New scripts are held back, then this waits for running scripts to finish.
-        /// Scripts from <paramref name="taskId"/> still run,
+        /// Drains the Tentacle before upgrading it. New scripts are held back, then this waits for running scripts to finish,
+        /// on this Tentacle and on the other Tentacle instances on its host. Scripts from <paramref name="taskId"/> still run,
         /// so the upgrade itself can run.
         /// </summary>
         /// <param name="taskId">The upgrade task. Its scripts must use the same task ID.</param>
