@@ -30,14 +30,20 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         public static ClientAndTentacleBuilder WithQuickPolling(this ClientAndTentacleBuilder builder)
             => builder.WithScriptObserverBackoffStrategy(new FuncScriptObserverBackoffStrategy(_ => TimeSpan.FromMilliseconds(250)));
 
+        public static Task<(UpgradeDrainResult Result, RecordingTaskLog Log)> Drain(this ClientAndTentacle clientAndTentacle,
+            string taskId,
+            TimeSpan drainTimeout,
+            TimeSpan holdAfterDrain,
+            CancellationToken cancellationToken)
+            => clientAndTentacle.Drain(taskId, drainTimeout, holdAfterDrain, new RecordingTaskLog(), cancellationToken);
+
         public static async Task<(UpgradeDrainResult Result, RecordingTaskLog Log)> Drain(this ClientAndTentacle clientAndTentacle,
             string taskId,
             TimeSpan drainTimeout,
             TimeSpan holdAfterDrain,
-            CancellationToken cancellationToken,
-            RecordingTaskLog? log = null)
+            RecordingTaskLog log,
+            CancellationToken cancellationToken)
         {
-            log ??= new RecordingTaskLog();
             var result = await clientAndTentacle.TentacleClient.DrainBeforeUpgrade(taskId, drainTimeout, holdAfterDrain, TestLog().Chain(log), cancellationToken);
             return (result, log);
         }
@@ -49,13 +55,16 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
         /// Runs a script that keeps running until <see cref="ScriptOnTentacle.Finish"/> is called.
         /// </summary>
         public static ScriptOnTentacle StartLongRunningScript(this ClientAndTentacle clientAndTentacle, string taskId, CancellationToken cancellationToken)
-            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: true, cancellationToken);
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: true, arguments: null, cancellationToken);
 
-        public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, CancellationToken cancellationToken, params string[] arguments)
-            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, cancellationToken, arguments);
+        public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, CancellationToken cancellationToken)
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments: null, cancellationToken);
 
-        public static async Task WaitUntil(Func<bool> condition, string because, CancellationToken cancellationToken, TimeSpan? timeout = null)
-            => await Wait.For(condition, timeout ?? ScriptStartTimeout, () => throw new TimeoutException($"Timed out waiting until {because}"), cancellationToken);
+        public static ScriptOnTentacle StartScript(this ClientAndTentacle clientAndTentacle, string taskId, string[] arguments, CancellationToken cancellationToken)
+            => ScriptOnTentacle.Start(clientAndTentacle, taskId, keepRunning: false, arguments, cancellationToken);
+
+        public static async Task WaitUntil(Func<bool> condition, string because, CancellationToken cancellationToken)
+            => await Wait.For(condition, ScriptStartTimeout, () => throw new TimeoutException($"Timed out waiting until {because}"), cancellationToken);
 
         static ITentacleClientTaskLog TestLog() => new SerilogLoggerBuilder().Build().ForContext<TentacleClient>().ToITentacleTaskLog();
     }
@@ -76,7 +85,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
 
         public bool HasStarted => File.Exists(startedFile);
 
-        public static ScriptOnTentacle Start(ClientAndTentacle clientAndTentacle, string taskId, bool keepRunning, CancellationToken cancellationToken, string[]? arguments = null)
+        public static ScriptOnTentacle Start(ClientAndTentacle clientAndTentacle, string taskId, bool keepRunning, string[]? arguments, CancellationToken cancellationToken)
         {
             var name = Guid.NewGuid().ToString("N");
             var startedFile = Path.Combine(clientAndTentacle.TemporaryDirectory.DirectoryPath, $"{name}.started");

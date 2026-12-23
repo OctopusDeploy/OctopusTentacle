@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1;
@@ -26,7 +25,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
         // Starting a drain checks for an existing one, then closes the gate. Both happen under this lock, so retries of the same call don't race.
         readonly object sync = new();
 
-        DrainOperation? currentDrain;
+        DrainOperation? currentDrainOperation;
 
         public TentacleUpgradeServiceV1(TentacleUpgradeGate gate, ISystemLog log)
         {
@@ -42,7 +41,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             {
                 // Starting again while the drain is in progress, such as when Octopus Server retries the call, returns the same drain.
                 // A drain that has ended can be started again, such as when Octopus Server comes back to a busy Tentacle.
-                if (FindDrainNoLock(command.TaskId) is { HasEnded: false } existing)
+                if (GetDrainIfForTask(command.TaskId) is { HasEnded: false } existing)
                 {
                     return Task.FromResult(existing.Status(0));
                 }
@@ -56,22 +55,27 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     return Task.FromResult(new UpgradeDrainStatusResponseV1(command.TaskId, UpgradeDrainState.AnotherDrainingInProgress, new List<string> { message }, 1));
                 }
 
-                currentDrain = DrainOperation.Start(gateClosure, log, command.TaskId, command.DrainTimeout, holdAfterDrain);
-                return Task.FromResult(currentDrain.Status(0));
+                currentDrainOperation = DrainOperation.Start(gateClosure, log, command.TaskId, command.DrainTimeout, holdAfterDrain);
+                return Task.FromResult(currentDrainOperation.Status(0));
             }
         }
 
-        public Task<UpgradeDrainStatusResponseV1> GetDrainStatusAsync(UpgradeDrainStatusRequestV1 request, CancellationToken cancellationToken)
+        public async Task<UpgradeDrainStatusResponseV1> GetDrainStatusAsync(UpgradeDrainStatusRequestV1 request, CancellationToken cancellationToken)
         {
-            var drain = FindDrain(request.TaskId);
-            return Task.FromResult(drain != null
-                ? drain.Status(request.LastLogSequence)
-                : NotFound(request.TaskId, request.LastLogSequence));
+            await Task.CompletedTask;
+            
+            var drain = GetDrainIfForTask(request.TaskId);
+            if (drain is null)
+            {
+                return NotFound(request.TaskId, request.LastLogSequence);
+            }
+            
+            return drain.Status(request.LastLogSequence);
         }
 
         public async Task<UpgradeDrainStatusResponseV1> ReleaseDrainAsync(ReleaseUpgradeDrainCommandV1 command, CancellationToken cancellationToken)
         {
-            var drain = FindDrain(command.TaskId);
+            var drain = GetDrainIfForTask(command.TaskId);
             if (drain == null)
             {
                 return NotFound(command.TaskId, command.LastLogSequence);
@@ -81,188 +85,15 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             return drain.Status(command.LastLogSequence);
         }
 
-        DrainOperation? FindDrain(string taskId)
+        DrainOperation? GetDrainIfForTask(string taskId)
         {
             lock (sync)
             {
-                return FindDrainNoLock(taskId);
+                return currentDrainOperation is { } drain && drain.TaskId == taskId ? drain : null;
             }
         }
-
-        DrainOperation? FindDrainNoLock(string taskId)
-            => currentDrain is { } drain && drain.TaskId == taskId ? drain : null;
 
         static UpgradeDrainStatusResponseV1 NotFound(string taskId, long lastLogSequence)
             => new(taskId, UpgradeDrainState.NotFound, new List<string>(), lastLogSequence);
-
-        class DrainOperation
-        {
-            readonly object sync = new();
-            readonly List<string> logs = new();
-            readonly CancellationTokenSource cancel = new();
-            readonly TentacleUpgradeGate.GateClosure gateClosure;
-            readonly TimeSpan holdAfterDrain;
-            Task running = Task.CompletedTask;
-            UpgradeDrainState state = UpgradeDrainState.Draining;
-            bool releaseRequested;
-
-            DrainOperation(TentacleUpgradeGate.GateClosure gateClosure, string taskId, TimeSpan holdAfterDrain)
-            {
-                this.gateClosure = gateClosure;
-                TaskId = taskId;
-                this.holdAfterDrain = holdAfterDrain;
-            }
-
-            public static DrainOperation Start(TentacleUpgradeGate.GateClosure gateClosure, ISystemLog log, string taskId, TimeSpan drainTimeout, TimeSpan holdAfterDrain)
-            {
-                var drain = new DrainOperation(gateClosure, taskId, holdAfterDrain);
-                drain.running = Task.Run(() => drain.Run(log, drainTimeout));
-                return drain;
-            }
-
-            public string TaskId { get; }
-
-            public bool HasEnded
-            {
-                get
-                {
-                    lock (sync)
-                    {
-                        return state is not (UpgradeDrainState.Draining or UpgradeDrainState.Drained);
-                    }
-                }
-            }
-
-            async Task Run(ISystemLog log, TimeSpan drainTimeout)
-            {
-                try
-                {
-                    await gateClosure.WaitForRunningScriptsAsync(drainTimeout, WriteLog, log, cancel.Token);
-                }
-                catch (TimeoutException)
-                {
-                    // The gate has already logged why
-                    lock (sync)
-                    {
-                        gateClosure.Dispose();
-                        EndNoLock(UpgradeDrainState.TimedOut, "New scripts can start again.");
-                    }
-
-                    return;
-                }
-                catch (OperationCanceledException)
-                {
-                    lock (sync)
-                    {
-                        gateClosure.Dispose();
-                        EndNoLock(UpgradeDrainState.Released, "The drain was released before all scripts finished. New scripts can start again.");
-                    }
-
-                    return;
-                }
-                catch (Exception e)
-                {
-                    log.Error(e, $"[{TaskId}] Draining scripts before the Tentacle upgrade failed.");
-                    lock (sync)
-                    {
-                        gateClosure.Dispose();
-                        EndNoLock(UpgradeDrainState.Failed, $"Draining scripts before the Tentacle upgrade failed. New scripts can start again. {e.Message}");
-                    }
-
-                    return;
-                }
-
-                lock (sync)
-                {
-                    if (releaseRequested)
-                    {
-                        gateClosure.Dispose();
-                        EndNoLock(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
-                        return;
-                    }
-
-                    var drainedMessage = $"All scripts have finished. New scripts will wait until the Tentacle restarts with the new version, or for {TentacleUpgradeGate.Describe(holdAfterDrain)} if it doesn't restart.";
-                    log.Info($"[{TaskId}] {drainedMessage}");
-                    logs.Add(drainedMessage);
-                    state = UpgradeDrainState.Drained;
-                }
-
-                // Don't hold scripts back forever if the Tentacle doesn't restart and Octopus Server doesn't release the drain.
-                // Release cancels this wait.
-                try
-                {
-                    await Task.Delay(holdAfterDrain, cancel.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-
-                lock (sync)
-                {
-                    if (state == UpgradeDrainState.Drained)
-                    {
-                        gateClosure.Dispose();
-                        EndNoLock(UpgradeDrainState.Released, "The Tentacle didn't restart before the hold ended, so new scripts can start again.");
-                    }
-                }
-            }
-
-            public async Task Release(TimeSpan waitForDrainToStop)
-            {
-                Task toWaitFor;
-                lock (sync)
-                {
-                    releaseRequested = true;
-                    if (state == UpgradeDrainState.Drained)
-                    {
-                        gateClosure.Dispose();
-                        cancel.Cancel();
-                        EndNoLock(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
-                        return;
-                    }
-
-                    if (state != UpgradeDrainState.Draining)
-                    {
-                        return;
-                    }
-
-                    cancel.Cancel();
-                    toWaitFor = running;
-                }
-
-                // The drain notices the cancellation straight away, and reopens the gate
-                await Task.WhenAny(toWaitFor, Task.Delay(waitForDrainToStop));
-            }
-
-            public UpgradeDrainStatusResponseV1 Status(long lastLogSequence)
-            {
-                lock (sync)
-                {
-                    var from = (int)Math.Max(0, Math.Min(lastLogSequence, logs.Count));
-                    return new UpgradeDrainStatusResponseV1(TaskId, state, logs.Skip(from).ToList(), logs.Count);
-                }
-            }
-
-            void EndNoLock(UpgradeDrainState endState, string message)
-            {
-                state = endState;
-                logs.Add(message);
-            }
-
-            void WriteLog(string line)
-            {
-                // The gate writes service messages for script logs, such as ##octopus[stdout-wait]. Only keep the text.
-                if (line.StartsWith("##octopus[", StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                lock (sync)
-                {
-                    logs.Add(line);
-                }
-            }
-        }
     }
 }

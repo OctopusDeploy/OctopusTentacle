@@ -26,7 +26,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
             await runningScript.WaitUntilStarted("the first script starts", CancellationToken);
 
             var drainLog = new RecordingTaskLog();
-            var drain = clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, CancellationToken, drainLog);
+            var drain = clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, drainLog, CancellationToken);
             await UpgradeDrainTestSupport.WaitUntil(
                 () => drainLog.Contains("Waiting for scripts in task [ServerTasks-1](~/app#/tasks/ServerTasks-1)"),
                 "the drain starts waiting for the running script",
@@ -137,7 +137,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
 
             using var cancelDrain = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
             var drainLog = new RecordingTaskLog();
-            var drain = clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, cancelDrain.Token, drainLog);
+            var drain = clientAndTentacle.Drain(UpgradeTaskId, UpgradeDrainTestSupport.LongTime, UpgradeDrainTestSupport.LongTime, drainLog, cancelDrain.Token);
             await UpgradeDrainTestSupport.WaitUntil(
                 () => drainLog.Contains("Waiting for scripts in task [ServerTasks-1](~/app#/tasks/ServerTasks-1)"),
                 "the drain starts waiting for the running script",
@@ -182,7 +182,7 @@ namespace Octopus.Tentacle.Tests.Integration.UpgradeDrain
             result.Should().Be(UpgradeDrainResult.Drained);
 
             // Calamari gets sensitive values through its arguments, which the Tentacle only keeps in memory
-            var heldBackScript = clientAndTentacle.StartScript("ServerTasks-1", CancellationToken, "only-kept-in-memory");
+            var heldBackScript = clientAndTentacle.StartScript("ServerTasks-1", new[] { "only-kept-in-memory" }, CancellationToken);
             await heldBackScript.ShouldStillBeHeldBack("new scripts should wait while the Tentacle is drained");
 
             // The upgrade restarts the Tentacle. The script was accepted, but never started.
