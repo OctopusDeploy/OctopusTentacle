@@ -47,8 +47,8 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     return Task.FromResult(existing.Status(0));
                 }
 
-                var newDrain = gate.TryCloseGate(command.TaskId, log, out var drainingTaskId);
-                if (newDrain == null)
+                var gateClosure = gate.TryClose(command.TaskId, log, out var drainingTaskId);
+                if (gateClosure == null)
                 {
                     // Only one task upgrades the Tentacle. This task's scripts wait for that upgrade like any other script.
                     var message = $"This Tentacle is already being upgraded by task {TentacleUpgradeGate.TaskLink(drainingTaskId!)}, so this task won't upgrade it.";
@@ -56,7 +56,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     return Task.FromResult(new UpgradeDrainStatusResponseV1(command.TaskId, UpgradeDrainState.AnotherDrainingInProgress, new List<string> { message }, 1));
                 }
 
-                var drain = DrainOperation.Start(gate, newDrain, log, command.TaskId, command.DrainTimeout, holdAfterDrain);
+                var drain = DrainOperation.Start(gateClosure, log, command.TaskId, command.DrainTimeout, holdAfterDrain);
                 drainsByTaskId[command.TaskId] = drain;
                 return Task.FromResult(drain.Status(0));
             }
@@ -88,23 +88,24 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
             readonly object sync = new();
             readonly List<string> logs = new();
             readonly CancellationTokenSource cancel = new();
+            readonly TentacleUpgradeGate.GateClosure gateClosure;
             readonly string taskId;
             readonly TimeSpan holdAfterDrain;
             Task running = Task.CompletedTask;
             UpgradeDrainState state = UpgradeDrainState.Draining;
-            IDisposable? drained;
             bool releaseRequested;
 
-            DrainOperation(string taskId, TimeSpan holdAfterDrain)
+            DrainOperation(TentacleUpgradeGate.GateClosure gateClosure, string taskId, TimeSpan holdAfterDrain)
             {
+                this.gateClosure = gateClosure;
                 this.taskId = taskId;
                 this.holdAfterDrain = holdAfterDrain;
             }
 
-            public static DrainOperation Start(TentacleUpgradeGate gate, TentacleUpgradeGate.ScriptExecutionDrain newDrain, ISystemLog log, string taskId, TimeSpan drainTimeout, TimeSpan holdAfterDrain)
+            public static DrainOperation Start(TentacleUpgradeGate.GateClosure gateClosure, ISystemLog log, string taskId, TimeSpan drainTimeout, TimeSpan holdAfterDrain)
             {
-                var drain = new DrainOperation(taskId, holdAfterDrain);
-                drain.running = Task.Run(() => drain.Run(gate, newDrain, log, drainTimeout));
+                var drain = new DrainOperation(gateClosure, taskId, holdAfterDrain);
+                drain.running = Task.Run(() => drain.Run(log, drainTimeout));
                 return drain;
             }
 
@@ -119,12 +120,11 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 }
             }
 
-            async Task Run(TentacleUpgradeGate gate, TentacleUpgradeGate.ScriptExecutionDrain newDrain, ISystemLog log, TimeSpan drainTimeout)
+            async Task Run(ISystemLog log, TimeSpan drainTimeout)
             {
-                IDisposable handle = newDrain;
                 try
                 {
-                    await gate.DrainAsync(newDrain, drainTimeout, WriteLog, log, cancel.Token);
+                    await gateClosure.WaitForRunningScriptsAsync(drainTimeout, WriteLog, log, cancel.Token);
                 }
                 catch (TimeoutException)
                 {
@@ -160,7 +160,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 {
                     if (releaseRequested)
                     {
-                        handle.Dispose();
+                        gateClosure.Dispose();
                         EndNoLock(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
                         return;
                     }
@@ -168,7 +168,6 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     var drainedMessage = $"All scripts have finished. New scripts will wait until the Tentacle restarts with the new version, or for {TentacleUpgradeGate.Describe(holdAfterDrain)} if it doesn't restart.";
                     log.Info($"[{taskId}] {drainedMessage}");
                     logs.Add(drainedMessage);
-                    drained = handle;
                     state = UpgradeDrainState.Drained;
                 }
 
@@ -187,8 +186,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                 {
                     if (state == UpgradeDrainState.Drained)
                     {
-                        handle.Dispose();
-                        drained = null;
+                        gateClosure.Dispose();
                         EndNoLock(UpgradeDrainState.Released, "The Tentacle didn't restart before the hold ended, so new scripts can start again.");
                     }
                 }
@@ -202,8 +200,7 @@ namespace Octopus.Tentacle.Core.Services.Upgrade
                     releaseRequested = true;
                     if (state == UpgradeDrainState.Drained)
                     {
-                        drained?.Dispose();
-                        drained = null;
+                        gateClosure.Dispose();
                         cancel.Cancel();
                         EndNoLock(UpgradeDrainState.Released, "The drain was released. New scripts can start again.");
                         return;

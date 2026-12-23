@@ -35,8 +35,8 @@ namespace Octopus.Tentacle.Tests.Scripts
         {
             var runningScript = await EnterScript("ServerTasks-1");
 
-            var drain = CloseGate("ServerTasks-Upgrade");
-            var waitForScripts = gate.DrainAsync(drain, NoTimeout, new TaskLog().Write, log, cancellationToken);
+            var gateClosure = CloseGate("ServerTasks-Upgrade");
+            var waitForScripts = gateClosure.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancellationToken);
             var heldBackScript = EnterScriptAsync("ServerTasks-2");
 
             await Task.Delay(LongerThanAPoll, cancellationToken);
@@ -53,7 +53,7 @@ namespace Octopus.Tentacle.Tests.Scripts
 
             await ShouldStillBeHeldBack(heldBackScript);
 
-            drain.Dispose();
+            gateClosure.Dispose();
             (await heldBackScript).Dispose();
         }
 
@@ -63,7 +63,7 @@ namespace Octopus.Tentacle.Tests.Scripts
             var runningScript = await EnterScript("ServerTasks-1");
             using var firstDrain = CloseGate("ServerTasks-UpgradeA");
 
-            var secondDrain = gate.TryCloseGate("ServerTasks-UpgradeB", log, out var drainingTaskId);
+            var secondDrain = gate.TryClose("ServerTasks-UpgradeB", log, out var drainingTaskId);
 
             secondDrain.Should().BeNull("another task is already draining the Tentacle");
             drainingTaskId.Should().Be("ServerTasks-UpgradeA");
@@ -78,8 +78,8 @@ namespace Octopus.Tentacle.Tests.Scripts
         public async Task ScriptsFromATaskThatCouldNotDrainWaitForTheOtherUpgradeToEnd()
         {
             var firstDrain = CloseGate("ServerTasks-UpgradeA");
-            await gate.DrainAsync(firstDrain, NoTimeout, new TaskLog().Write, log, cancellationToken);
-            gate.TryCloseGate("ServerTasks-UpgradeB", log, out _).Should().BeNull();
+            await firstDrain.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancellationToken);
+            gate.TryClose("ServerTasks-UpgradeB", log, out _).Should().BeNull();
 
             // Such as the script that checks whether the other upgrade has upgraded the Tentacle
             var scriptLog = new TaskLog();
@@ -98,8 +98,8 @@ namespace Octopus.Tentacle.Tests.Scripts
             var otherUpgradeScript = await EnterScript("ServerTasks-UpgradeB");
 
             using var firstDrain = CloseGate("ServerTasks-UpgradeA");
-            var waitForScripts = gate.DrainAsync(firstDrain, NoTimeout, new TaskLog().Write, log, cancellationToken);
-            gate.TryCloseGate("ServerTasks-UpgradeB", log, out _).Should().BeNull();
+            var waitForScripts = firstDrain.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancellationToken);
+            gate.TryClose("ServerTasks-UpgradeB", log, out _).Should().BeNull();
 
             await Task.Delay(LongerThanAPoll, cancellationToken);
             waitForScripts.IsCompleted.Should().BeFalse("the drain waits for scripts from every other task");
@@ -115,7 +115,7 @@ namespace Octopus.Tentacle.Tests.Scripts
 
             var firstLog = new TaskLog();
             var firstDrain = CloseGate("ServerTasks-UpgradeA");
-            Func<Task> waitForScripts = () => gate.DrainAsync(firstDrain, TimeSpan.FromSeconds(1), firstLog.Write, log, cancellationToken);
+            Func<Task> waitForScripts = () => firstDrain.WaitForRunningScriptsAsync(TimeSpan.FromSeconds(1), firstLog.Write, log, cancellationToken);
             await waitForScripts.Should().ThrowAsync<TimeoutException>();
             firstLog.Messages.Should().Contain("Scripts were still running after waiting 1 seconds, so the Tentacle has not been upgraded. New scripts can start again.");
 
@@ -123,7 +123,7 @@ namespace Octopus.Tentacle.Tests.Scripts
 
             using var secondDrain = CloseGate("ServerTasks-UpgradeB");
             runningScript.Dispose();
-            await gate.DrainAsync(secondDrain, NoTimeout, new TaskLog().Write, log, cancellationToken);
+            await secondDrain.WaitForRunningScriptsAsync(NoTimeout, new TaskLog().Write, log, cancellationToken);
         }
 
         [Test]
@@ -133,8 +133,8 @@ namespace Octopus.Tentacle.Tests.Scripts
 
             using var cancelDrain = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var drainLog = new TaskLog();
-            var drain = CloseGate("ServerTasks-Upgrade");
-            var waitForScripts = gate.DrainAsync(drain, NoTimeout, drainLog.Write, log, cancelDrain.Token);
+            var gateClosure = CloseGate("ServerTasks-Upgrade");
+            var waitForScripts = gateClosure.WaitForRunningScriptsAsync(NoTimeout, drainLog.Write, log, cancelDrain.Token);
 
             var heldBackScript = EnterScriptAsync("ServerTasks-2");
             await ShouldStillBeHeldBack(heldBackScript);
@@ -149,7 +149,7 @@ namespace Octopus.Tentacle.Tests.Scripts
         }
 
         [Test]
-        public async Task DisposingADrainAgainDoesNothing()
+        public async Task DisposingAGateClosureAgainDoesNothing()
         {
             var firstDrain = CloseGate("ServerTasks-UpgradeA");
             firstDrain.Dispose();
@@ -161,11 +161,11 @@ namespace Octopus.Tentacle.Tests.Scripts
             await ShouldStillBeHeldBack(EnterScriptAsync("ServerTasks-1"));
         }
 
-        TentacleUpgradeGate.ScriptExecutionDrain CloseGate(string taskId)
+        TentacleUpgradeGate.GateClosure CloseGate(string taskId)
         {
-            var drain = gate.TryCloseGate(taskId, log, out var drainingTaskId);
-            drain.Should().NotBeNull($"no task should be draining, but {drainingTaskId} is");
-            return drain!;
+            var gateClosure = gate.TryClose(taskId, log, out var drainingTaskId);
+            gateClosure.Should().NotBeNull($"no task should be draining, but {drainingTaskId} is");
+            return gateClosure!;
         }
 
         Task<IDisposable> EnterScriptAsync(string taskId)
