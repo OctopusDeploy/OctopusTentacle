@@ -57,6 +57,7 @@ namespace Octopus.Tentacle.Tests.Integration
                     shell,
                     WorkspaceFactory,
                     stateStoreFactory,
+                    new TentacleUpgradeGate(),
                     new ScriptIsolationMutex(),
                     systemLog,
                     new Dictionary<string, string>(),

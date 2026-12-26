@@ -6,6 +6,7 @@ using Halibut.Diagnostics;
 using Octopus.Tentacle.Client.EventDriven;
 using Octopus.Tentacle.Client.Scripts;
 using Octopus.Tentacle.Client.Scripts.Models;
+using Octopus.Tentacle.Client.Upgrade;
 using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.Logging;
 
@@ -70,5 +71,26 @@ namespace Octopus.Tentacle.Client
         /// <param name="logger"></param>
         /// <param name="scriptExecutionCancellationToken"></param>
         Task<ScriptStatus?> CompleteScript(CommandContext commandContext, ITentacleClientTaskLog logger, CancellationToken scriptExecutionCancellationToken);
+
+        /// <summary>
+        /// Drains the Tentacle before upgrading it. New scripts are held back, then this waits for running scripts to finish.
+        /// Scripts from <paramref name="taskId"/> still run,
+        /// so the upgrade itself can run.
+        /// </summary>
+        /// <param name="taskId">The upgrade task. Its scripts must use the same task ID.</param>
+        /// <param name="drainTimeout">How long the Tentacle waits for running scripts to finish. The Tentacle enforces it.</param>
+        /// <param name="holdAfterDrain">How long the Tentacle keeps holding new scripts back after draining, if it isn't restarted or released.</param>
+        /// <param name="logger">Receives the drain's progress, for the task log.</param>
+        /// <param name="cancellationToken">When canceled, the drain is released before this returns.</param>
+        /// <returns>
+        /// <see cref="UpgradeDrainResult.NotSupported"/> when the Tentacle can't drain.
+        /// <see cref="UpgradeDrainResult.AnotherDrainingInProgress"/> when another task is already upgrading the Tentacle. There is nothing to release.
+        /// </returns>
+        Task<UpgradeDrainResult> DrainBeforeUpgrade(string taskId, TimeSpan drainTimeout, TimeSpan holdAfterDrain, ITentacleClientTaskLog logger, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Lets new scripts start again after <see cref="DrainBeforeUpgrade"/>, such as when the upgrade fails.
+        /// </summary>
+        Task ReleaseUpgradeDrain(string taskId, ITentacleClientTaskLog logger, CancellationToken cancellationToken);
     }
 }

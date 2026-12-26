@@ -112,6 +112,57 @@ namespace Octopus.Tentacle.Client.Tests
             tentacleClientObserver.ScriptCancellationTimedOutEvents.Should().BeEmpty();
         }
 
+        [Test]
+        public async Task WhenTheTentacleKeepsRestartingBeforeTheScriptStarts_ItStopsSendingTheScriptAgain()
+        {
+            var startContext = new CommandContext(new ScriptTicket("ticket"), 0, ScriptServiceVersion.ScriptServiceVersion2);
+            var scriptExecutor = new ScriptExecutorWhereTheTentacleAlwaysRestartsBeforeTheScriptStarts(startContext);
+
+            var orchestrator = CreateOrchestrator(scriptExecutor, new StaticBackoffStrategy(TimeSpan.FromMilliseconds(5)), new TestTentacleClientObserver());
+
+            var command = new ExecuteShellScriptCommandBuilder("task-1", ScriptIsolationLevel.NoIsolation)
+                .WithScriptTicket(startContext.ScriptTicket)
+                .Build();
+
+            var result = await orchestrator.ExecuteScript(command, TimeSpan.FromSeconds(30), new InMemoryLog(), CancellationToken.None);
+
+            result.ExitCode.Should().Be(ScriptExitCodes.TentacleRestartedBeforeScriptStartedExitCode);
+            scriptExecutor.StartScriptCallCount.Should().Be(4, "the script is sent once, then sent again at most 3 times");
+            scriptExecutor.StartScriptAttempts.Should().Equal(
+                StartScriptIsBeingReAttempted.FirstAttempt,
+                StartScriptIsBeingReAttempted.PossiblyBeingReAttempted,
+                StartScriptIsBeingReAttempted.PossiblyBeingReAttempted,
+                StartScriptIsBeingReAttempted.PossiblyBeingReAttempted);
+        }
+
+        class ScriptExecutorWhereTheTentacleAlwaysRestartsBeforeTheScriptStarts : IScriptExecutor
+        {
+            readonly CommandContext startContext;
+
+            public ScriptExecutorWhereTheTentacleAlwaysRestartsBeforeTheScriptStarts(CommandContext startContext)
+            {
+                this.startContext = startContext;
+            }
+
+            public int StartScriptCallCount => StartScriptAttempts.Count;
+            public System.Collections.Generic.List<StartScriptIsBeingReAttempted> StartScriptAttempts { get; } = new();
+
+            public Task<ScriptOperationExecutionResult> StartScript(ExecuteScriptCommand command, StartScriptIsBeingReAttempted startScriptIsBeingReAttempted, CancellationToken scriptExecutionCancellationToken)
+            {
+                StartScriptAttempts.Add(startScriptIsBeingReAttempted);
+                return Task.FromResult(new ScriptOperationExecutionResult(new ScriptStatus(ProcessState.Complete, ScriptExitCodes.TentacleRestartedBeforeScriptStartedExitCode, new()), startContext));
+            }
+
+            public Task<ScriptOperationExecutionResult> GetStatus(CommandContext commandContext, CancellationToken scriptExecutionCancellationToken)
+                => throw new NotSupportedException("The script is already complete, so its status is not expected to be polled.");
+
+            public Task<ScriptOperationExecutionResult> CancelScript(CommandContext commandContext)
+                => throw new NotSupportedException("Not expected to be called by this test.");
+
+            public Task<ScriptStatus?> CompleteScript(CommandContext commandContext, CancellationToken scriptExecutionCancellationToken)
+                => Task.FromResult((ScriptStatus?)null);
+        }
+
         class ScriptExecutorThatNeverCompletesCancellation : IScriptExecutor
         {
             readonly ScriptOperationExecutionResult startResult;

@@ -12,6 +12,7 @@ using Octopus.Tentacle.Client.Observability;
 using Octopus.Tentacle.Client.Scripts;
 using Octopus.Tentacle.Client.Scripts.Models;
 using Octopus.Tentacle.Client.ServiceHelpers;
+using Octopus.Tentacle.Client.Upgrade;
 using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.Capabilities;
 using Octopus.Tentacle.Contracts.Logging;
@@ -276,6 +277,20 @@ namespace Octopus.Tentacle.Client
                 OnCancellationAbandonCompleteScriptAfter);
 
             return await scriptExecutor.CompleteScript(commandContext, scriptExecutionCancellationToken);
+        }
+
+        public async Task<UpgradeDrainResult> DrainBeforeUpgrade(string taskId, TimeSpan drainTimeout, TimeSpan holdAfterDrain, ITentacleClientTaskLog logger, CancellationToken cancellationToken)
+        {
+            using var activity = ActivitySource.StartActivity($"{nameof(TentacleClient)}.{nameof(DrainBeforeUpgrade)}");
+            var drainer = new UpgradeDrainer(allClients, rpcCallExecutor, clientOptions, scriptObserverBackOffStrategy, logger, ClientOperationMetricsBuilder.Start());
+            return await drainer.Drain(taskId, drainTimeout, holdAfterDrain, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task ReleaseUpgradeDrain(string taskId, ITentacleClientTaskLog logger, CancellationToken cancellationToken)
+        {
+            using var activity = ActivitySource.StartActivity($"{nameof(TentacleClient)}.{nameof(ReleaseUpgradeDrain)}");
+            var drainer = new UpgradeDrainer(allClients, rpcCallExecutor, clientOptions, scriptObserverBackOffStrategy, logger, ClientOperationMetricsBuilder.Start());
+            await drainer.Release(taskId, cancellationToken).ConfigureAwait(false);
         }
 
         public void Dispose()

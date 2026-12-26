@@ -46,6 +46,7 @@ namespace Octopus.Tentacle.Tests.Integration
                 PlatformDetection.IsRunningOnWindows ? (IShell)new PowerShell() : new Bash(),
                 workspaceFactory,
                 stateStoreFactory,
+                new TentacleUpgradeGate(),
                 new ScriptIsolationMutex(),
                 Substitute.For<ISystemLog>());
         }
@@ -488,8 +489,12 @@ namespace Octopus.Tentacle.Tests.Integration
 
         private void SetupScriptState(ScriptTicket ticket)
         {
+            // The script started, but the Tentacle stopped before it recorded how the script finished.
             var stateWorkspace = SetupScriptStateStore(ticket);
             stateWorkspace.Create();
+            var state = stateWorkspace.Load();
+            state.Start();
+            stateWorkspace.Save(state);
         }
 
         private ScriptStateStore SetupScriptStateStore(ScriptTicket ticket)
