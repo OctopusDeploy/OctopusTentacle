@@ -22,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
       - name: Self-hosted Renovate
-        uses: renovatebot/github-action@v48.0.3
+        uses: renovatebot/github-action@v48.0.4
         with:
           configurationFile: renovate-config.js
           token: ${{ secrets.LEVIATHAN_RENOVATE_GITHUB_TOKEN }}
