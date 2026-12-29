@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.KubernetesScriptServiceV1;
 using Octopus.Tentacle.Contracts.ScriptServiceV2;
+using Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1;
 using Octopus.Tentacle.Kubernetes;
 using Octopus.Tentacle.Services.Capabilities;
 
@@ -20,8 +21,8 @@ namespace Octopus.Tentacle.Tests.Capabilities
                 .GetCapabilitiesAsync(CancellationToken.None))
                 .SupportedCapabilities;
 
-            capabilities.Should().BeEquivalentTo(nameof(IScriptService), nameof(IFileTransferService), nameof(IScriptServiceV2));
-            capabilities.Count.Should().Be(3);
+            capabilities.Should().BeEquivalentTo(nameof(IScriptService), nameof(IFileTransferService), nameof(IScriptServiceV2), nameof(ITentacleUpgradeServiceV1));
+            capabilities.Count.Should().Be(4);
 
             capabilities.Should().NotContainMatch("IKubernetesScriptService*");
         }

@@ -35,18 +35,36 @@ namespace Octopus.Tentacle.Client.Scripts
             ITentacleClientTaskLog logger,
             CancellationToken scriptExecutionCancellationToken)
         {
-            var startScriptResult = await scriptExecutor.StartScript(command,
-                StartScriptIsBeingReAttempted.FirstAttempt, // This is not re-entrant so this should be true.
-                scriptExecutionCancellationToken).ConfigureAwait(false);
+            var startScriptIsBeingReAttempted = StartScriptIsBeingReAttempted.FirstAttempt; // This is not re-entrant so this should be true.
+            var timesSentAgain = 0;
+            ScriptStatus scriptStatus;
+            while (true)
+            {
+                var startScriptResult = await scriptExecutor.StartScript(command,
+                    startScriptIsBeingReAttempted,
+                    scriptExecutionCancellationToken).ConfigureAwait(false);
 
-            var scriptStatus = await ObserveUntilCompleteThenFinish(
-                startScriptResult,
-                scriptCancellationTimeoutBeforeAbandoning,
-                command.TaskId,
-                command.IsolationConfiguration.IsolationLevel,
-                command.IsolationConfiguration.MutexName,
-                logger,
-                scriptExecutionCancellationToken).ConfigureAwait(false);
+                scriptStatus = await ObserveUntilCompleteThenFinish(
+                    startScriptResult,
+                    scriptCancellationTimeoutBeforeAbandoning,
+                    command.TaskId,
+                    command.IsolationConfiguration.IsolationLevel,
+                    command.IsolationConfiguration.MutexName,
+                    logger,
+                    scriptExecutionCancellationToken).ConfigureAwait(false);
+
+                if (!TentacleRestartedBeforeTheScriptStarted(scriptStatus)
+                    || scriptExecutionCancellationToken.IsCancellationRequested
+                    || timesSentAgain >= MaximumTimesToSendAScriptAgain)
+                {
+                    break;
+                }
+
+                // The Tentacle doesn't keep the script's arguments, so send the whole script again
+                timesSentAgain++;
+                startScriptIsBeingReAttempted = StartScriptIsBeingReAttempted.PossiblyBeingReAttempted;
+                logger.Info("The Tentacle restarted before this script started. Sending the script to the Tentacle again.");
+            }
 
             if (scriptExecutionCancellationToken.IsCancellationRequested)
             {
@@ -81,6 +99,9 @@ namespace Octopus.Tentacle.Client.Scripts
                 scriptExecutionCancellationToken).ConfigureAwait(false);
 
             if(observingUntilCompleteResult.ScriptStatus.State != ProcessState.Complete) return observingUntilCompleteResult.ScriptStatus;
+
+            // The script never ran, so keep its workspace for the script to be sent again
+            if (TentacleRestartedBeforeTheScriptStarted(observingUntilCompleteResult.ScriptStatus)) return observingUntilCompleteResult.ScriptStatus;
             
             await onScriptCompleted(scriptExecutionCancellationToken).ConfigureAwait(false);
             
@@ -191,9 +212,15 @@ namespace Octopus.Tentacle.Client.Scripts
             return lastResult;
         }
 
-        void OnScriptStatusResponseReceived(ScriptStatus scriptStatusResponse)
+        // A Tentacle that keeps restarting before the script starts is unlikely to stop, so give up after a few tries
+        const int MaximumTimesToSendAScriptAgain = 3;
+
+        static bool TentacleRestartedBeforeTheScriptStarted(ScriptStatus scriptStatus)
+            => scriptStatus.State == ProcessState.Complete && scriptStatus.ExitCode == ScriptExitCodes.TentacleRestartedBeforeScriptStartedExitCode;
+
+        void OnScriptStatusResponseReceived(ScriptStatus scriptStatus)
         {
-            var scriptExecutionStatus = new ScriptExecutionStatus(scriptStatusResponse.Logs);
+            var scriptExecutionStatus = new ScriptExecutionStatus(scriptStatus.Logs);
             onScriptStatusResponseReceived(scriptExecutionStatus);
         }
     }

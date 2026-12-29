@@ -9,6 +9,7 @@ using Octopus.Tentacle.Contracts;
 using Octopus.Tentacle.Contracts.Capabilities;
 using Octopus.Tentacle.Contracts.KubernetesScriptServiceV1;
 using Octopus.Tentacle.Contracts.ScriptServiceV2;
+using Octopus.Tentacle.Contracts.TentacleUpgradeServiceV1;
 using Octopus.Tentacle.Tests.Integration.Common.Builders.Decorators;
 using Octopus.Tentacle.Tests.Integration.Support;
 using Octopus.Tentacle.Tests.Integration.Util.Builders;
@@ -39,6 +40,12 @@ namespace Octopus.Tentacle.Tests.Integration
                 expectedCapabilitiesCount++;
             }
 
+            if (version.HasTentacleUpgradeServiceV1())
+            {
+                capabilities.Should().Contain(nameof(ITentacleUpgradeServiceV1));
+                expectedCapabilitiesCount++;
+            }
+
             capabilities.Count.Should().Be(expectedCapabilitiesCount);
         }
 
@@ -60,6 +67,12 @@ namespace Octopus.Tentacle.Tests.Integration
             if (version.HasScriptServiceV2())
             {
                 capabilities.Should().Contain(nameof(IScriptServiceV2));
+                expectedCapabilitiesCount++;
+            }
+
+            if (version.HasTentacleUpgradeServiceV1())
+            {
+                capabilities.Should().Contain(nameof(ITentacleUpgradeServiceV1));
                 expectedCapabilitiesCount++;
             }
 

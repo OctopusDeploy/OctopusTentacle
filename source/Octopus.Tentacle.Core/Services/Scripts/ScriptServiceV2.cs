@@ -25,6 +25,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
         readonly IScriptWorkspaceFactory workspaceFactory;
         readonly IScriptStateStoreFactory scriptStateStoreFactory;
         readonly ISystemLog log;
+        readonly TentacleUpgradeGate upgradeGate;
         readonly ScriptIsolationMutex scriptIsolationMutex;
         readonly ConcurrentDictionary<ScriptTicket, RunningScriptWrapper> runningScripts = new();
         readonly IReadOnlyDictionary<string, string> environmentVariables;
@@ -34,6 +35,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             IShell shell,
             IScriptWorkspaceFactory workspaceFactory,
             IScriptStateStoreFactory scriptStateStoreFactory,
+            TentacleUpgradeGate upgradeGate,
             ScriptIsolationMutex scriptIsolationMutex,
             ISystemLog log, 
             IReadOnlyDictionary<string, string> environmentVariables,
@@ -45,6 +47,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             this.log = log;
             this.environmentVariables = environmentVariables;
             this.powerShellStartupTimeout = powerShellStartupTimeout;
+            this.upgradeGate = upgradeGate;
             this.scriptIsolationMutex = scriptIsolationMutex;
         }
 
@@ -52,8 +55,9 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             IShell shell,
             IScriptWorkspaceFactory workspaceFactory,
             IScriptStateStoreFactory scriptStateStoreFactory,
+            TentacleUpgradeGate upgradeGate,
             ScriptIsolationMutex scriptIsolationMutex,
-            ISystemLog log) : this(shell, workspaceFactory, scriptStateStoreFactory, scriptIsolationMutex, log, new Dictionary<string, string>(), PowerShellStartupDetection.PowerShellStartupTimeout)
+            ISystemLog log) : this(shell, workspaceFactory, scriptStateStoreFactory, upgradeGate, scriptIsolationMutex, log, new Dictionary<string, string>(), PowerShellStartupDetection.PowerShellStartupTimeout)
         {
         }
 
@@ -70,32 +74,28 @@ namespace Octopus.Tentacle.Core.Services.Scripts
 
             using (runningScript.StartScriptMutex.Lock())
             {
-                IScriptWorkspace workspace;
+                var stateExists = runningScript.ScriptStateStore.Exists();
 
-                // If the state already exists then this runningScript is already running/has already run and we should not run it again
-                if (runningScript.ScriptStateStore.Exists())
+                // If the script has already started then it is running or has already run, and we should not run it again
+                if (stateExists && (runningScript.ScriptStateStore.Load().HasStarted() || runningScript.Process != null))
                 {
-                    var state = runningScript.ScriptStateStore.Load();
-
-                    if (state.HasStarted() || runningScript.Process != null)
-                    {
-                        return GetResponse(command.ScriptTicket, 0, runningScript.Process);
-                    }
-
-                    workspace = workspaceFactory.GetWorkspace(command.ScriptTicket, WorkspaceReadinessCheck.Perform);
+                    return GetResponse(command.ScriptTicket, 0, runningScript.Process);
                 }
-                else
-                {
-                    workspace = await workspaceFactory.PrepareWorkspace(command.ScriptTicket,
-                        command.ScriptBody,
-                        command.Scripts,
-                        command.Isolation,
-                        command.ScriptIsolationMutexTimeout,
-                        command.IsolationMutexName,
-                        command.Arguments,
-                        command.Files,
-                        CancellationToken.None);
 
+                // A script that was accepted but never started, before the Tentacle restarted, is prepared again from this request.
+                // Its arguments and isolation settings are only ever held in memory, because the arguments can carry sensitive values.
+                var workspace = await workspaceFactory.PrepareWorkspace(command.ScriptTicket,
+                    command.ScriptBody,
+                    command.Scripts,
+                    command.Isolation,
+                    command.ScriptIsolationMutexTimeout,
+                    command.IsolationMutexName,
+                    command.Arguments,
+                    command.Files,
+                    CancellationToken.None);
+
+                if (!stateExists)
+                {
                     runningScript.ScriptStateStore.Create();
                 }
 
@@ -155,7 +155,7 @@ namespace Octopus.Tentacle.Core.Services.Scripts
 
         RunningScript LaunchShell(ScriptTicket ticket, string serverTaskId, IScriptWorkspace workspace, IScriptStateStore stateStore, CancellationToken cancellationToken)
         {
-            var runningScript = new RunningScript(shell, workspace, stateStore, workspace.CreateLog(), serverTaskId, scriptIsolationMutex, cancellationToken, environmentVariables, powerShellStartupTimeout, log);
+            var runningScript = new RunningScript(shell, workspace, stateStore, workspace.CreateLog(), serverTaskId, upgradeGate, scriptIsolationMutex, cancellationToken, environmentVariables, powerShellStartupTimeout, log);
             _ = Task.Run(async () => await runningScript.Execute());
             return runningScript;
         }
@@ -184,6 +184,13 @@ namespace Octopus.Tentacle.Core.Services.Scripts
             if (scriptStateStore.Exists())
             {
                 var scriptState = scriptStateStore.Load();
+
+                // The Tentacle restarted before this script started, so it never ran.
+                // Don't record a result: the client can send the script again, and it then starts as normal.
+                if (!scriptState.HasStarted())
+                {
+                    return (ProcessState.Complete, ScriptExitCodes.TentacleRestartedBeforeScriptStartedExitCode);
+                }
 
                 if (!scriptState.HasCompleted())
                 {

@@ -37,6 +37,7 @@ namespace Octopus.Tentacle.Tests.Integration.Util
         IScriptWorkspace workspace;
         TestScriptLog scriptLog;
         RunningScript runningScript;
+        TentacleUpgradeGate upgradeGate;
         ScriptIsolationMutex scriptIsolationMutex;
 
         [SetUp]
@@ -66,11 +67,13 @@ namespace Octopus.Tentacle.Tests.Integration.Util
             Console.WriteLine($"Working directory: {workspace.WorkingDirectory}");
             scriptLog = new TestScriptLog();
             cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            upgradeGate = new TentacleUpgradeGate();
             scriptIsolationMutex = new ScriptIsolationMutex();
             runningScript = new RunningScript(shell,
                 workspace,
                 scriptLog,
                 taskId,
+                upgradeGate,
                 scriptIsolationMutex,
                 cancellationTokenSource.Token,
                 new Dictionary<string, string>(),
@@ -173,6 +176,7 @@ namespace Octopus.Tentacle.Tests.Integration.Util
                     workspace,
                     scriptLog,
                     taskId,
+                    upgradeGate,
                     scriptIsolationMutex,
                     cts.Token,
                     new Dictionary<string, string>(),
