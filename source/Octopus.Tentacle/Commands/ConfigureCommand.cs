@@ -59,8 +59,10 @@ namespace Octopus.Tentacle.Commands
                 var noListen = bool.Parse(v);
                 tentacleConfiguration.Value.SetNoListen(noListen);
 
-                foreach (var server in this.tentacleConfiguration.Value.TrustedOctopusServers.Where(s => octopusToAdd.Contains(s.Thumbprint)))
+                var servers = tentacleConfiguration.Value.TrustedOctopusServers.ToList();
+                foreach (var server in servers.Where(s => octopusToAdd.Contains(s.Thumbprint)))
                     server.CommunicationStyle = noListen ? CommunicationStyle.TentacleActive : CommunicationStyle.TentaclePassive;
+                tentacleConfiguration.Value.SetTrustedOctopusServers(servers);
 
                 log.Info(tentacleConfiguration.Value.NoListen ? "Tentacle will not listen on a port" : "Tentacle will listen on a TCP port");
                 VoteForRestart();
